@@ -168,7 +168,7 @@
         switch (e.type) {
           case 'snap': S.play('snap'); this.hands = 0; break;
           case 'bump': if (Math.random() < 0.5) S.play('bump'); fx.dust(e.x, e.y, 2, 'rgba(230,236,220,.35)', 1.2); break;
-          case 'handoff': S.play('card'); if (P.lv.assist >= 0.8 && !this.camp && this.d.led < 3) { this.d.led++; this.guest = QB.MATES[P.call.run.who].name; } break;
+          case 'handoff': S.play('card'); { const m = QB.MATES[P.call.run.who]; if (m && P.lv.assist >= 0.8 && !this.camp && this.d.led < 3) { this.d.led++; this.guest = m.name; } } break; /* no name to tell when Lucas keeps it */
           case 'scramble': this.rocketButton(false); shout(['LUCAS RUNS!', 'TAKING OFF!'], P.qb, { fill: GO }); S.crowd(0.85); break;
           case 'throw': this.rocketButton(false); S.play(e.rocket ? 'rocket' : 'throw'); if (e.rocket) { v.jolt(0.4); fx.sparks(P.qb.x, P.qb.y, 2.6, 14, '#ffb04a', 9); shout(['ROCKET!'], P.qb, { fill: '#ffb04a' }); } break;
           case 'clutch': this.hands = e.grade; if (e.grade === 2) fx.say('PERFECT HANDS', { x: P.ball.x1, y: P.ball.y1, z: 4.6, size: 20 * v.u, fill: GO, lane: 1, d: 0.7 }); else if (e.grade === 0 && !this.kid) fx.say('TOO EARLY', { x: P.ball.x1, y: P.ball.y1, z: 4.6, size: 15 * v.u, fill: '#dfe8ee', lane: 1, d: 0.6 }); break;
