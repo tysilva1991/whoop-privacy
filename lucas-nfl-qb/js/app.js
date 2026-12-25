@@ -6,7 +6,7 @@
     constructor(carry) {
       const C = QB.Career; this.careers = { main: new C(false, carry && carry.save), easy: new C(true, carry && carry.easy) }; this.mode = C.mode(carry && carry.mode); this.career = this.careers[this.mode]; this.view = new QB.View($('field')); this.badge = null; this.off = false; this.at = 'title'; this.last = 0; this.timer = [];
       this.game = new QB.Game(this); this.view.fx.calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); this.applySettings();
-      QB.ui.onpanel = on => this.view.lean(on); const fit = () => { const v = this.view, w = v.w, h = v.h, wide = v.wide; v.resize(); QB.ui.fits(); if (v.w === w && v.h === h) return; v.lean(v.leaning); if (this.at === 'title' && (wide || v.wide)) this.title(); else if (this.off) v.draw(0, 0); /* paused: nothing else would draw it */ }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
+      QB.ui.onpanel = on => this.view.lean(on); const fit = () => { const v = this.view, w = v.w, h = v.h, wide = v.wide; v.resize(); QB.ui.fits(); if (v.w === w && v.h === h) return; if (v.w !== w) this.game.touch.drop(); /* a finger's old place means nothing on the turned page */ v.lean(v.leaning); if (this.at === 'title' && (wide || v.wide)) this.title(); else if (this.off) v.draw(0, 0); /* paused: nothing else would draw it */ }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
       const away = () => {
         if (document.hidden || this.unseen) { if (!this.gone) this.gone = Date.now(); this.pauseKey(true); S.sleep(); this.push(); return; }
         this.last = 0; S.wake(); if (this.gone && Date.now() - this.gone > 8000 && this.view.stadium) { this.view.stadium.paint(); if (this.off) this.view.draw(0, 0); } this.gone = 0;
@@ -16,6 +16,7 @@
       for (const t of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(t, () => { this.touched = true; S.unlock(); }, { capture: true, passive: true });
       $('pause').addEventListener('click', () => this.pauseKey()); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
       for (const c of Object.values(this.careers)) { c.quiet = () => c !== this.career || this.at === 'title' || this.at === 'season'; c.onlink = () => this.refresh(); c.onswap = () => { if (c !== this.career) return; this.applySettings(); if (this.at === 'title') this.title(); else if (this.at === 'season') this.season(); }; }
+      const f = $('fonts'), on = () => { f.media = 'all'; }; if (f) { if (f.sheet) on(); else f.addEventListener('load', on); } if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => QB.ui.fits()); /* the game does not wait for its lettering to arrive */
       this.offerShare(); this.loadBadge(() => { if (this.at === 'title' && !this.game.m) this.title(); });
       if (carry && carry.playing && this.career.d.games[carry.playing]) { this.resume(carry.playing); this.pauseKey(true); } else this.title();
       requestAnimationFrame(t => this.frame(t)); C.connect(Object.values(this.careers)).then(() => this.career.ready).then(() => this.refresh());
@@ -42,7 +43,7 @@
     keep() { if (this.game.m) this.career.keep(this.game.m); }
     get playing() { return !!(this.game.m || this.game.camp) && this.at === 'game'; }
     pauseKey(quiet) { if (this.off) { if (!quiet) this.unpause(); return; } if (!this.playing) return; this.off = true; this.game.touch.drop(); S.crowd(0); S.music(null); if (!quiet) S.play('back'); this.paused(); }
-    unpause() { this.off = false; this.last = 0; this.at = 'game'; S.play('tap'); S.crowd(0.4); if (this.game.mode === 'huddle') S.music('field'); screen(); }
+    unpause() { this.off = false; this.last = 0; this.at = 'game'; S.play('tap'); S.crowd(0.4); const g = this.game; if (g.mode === 'huddle' || (g.mode === 'line' && !g.camp)) S.music('field'); if (g.mode === 'live') g.warp(1.2, 0.1); /* time to get the thumbs back */ screen(); }
   }
   Object.assign(App.prototype, QB.Screens);
 

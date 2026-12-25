@@ -23,7 +23,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 
 /* ---- scoreboard ---- */
 #hud { position: fixed; left: 0; right: 0; top: 0; padding: calc(8px + var(--top)) calc(10px + var(--rgt)) 0 calc(10px + var(--lft)); pointer-events: none; display: grid; justify-items: center; gap: 6px; }
-.board { pointer-events: auto; width: 100%; max-width: 460px; display: grid; grid-template-columns: 1fr auto 1fr 44px; gap: 6px; align-items: stretch; }
+.board { touch-action: none; pointer-events: auto; width: 100%; max-width: 460px; display: grid; grid-template-columns: 1fr auto 1fr 44px; gap: 6px; align-items: stretch; }
 .board .side { --c: #143a6b; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 10px; border-radius: 10px; background: var(--c); border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(4, 14, 28, .3); font-family: var(--head); font-weight: 800; }
 .board .who { font-size: 20px; letter-spacing: .02em; padding: 1px 6px; border-radius: 5px; background: rgba(5, 16, 32, .55); color: #fff; }
 .board .pts { font-size: 32px; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
@@ -31,7 +31,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .board .mid { min-width: 74px; display: grid; place-content: center; text-align: center; border-radius: 10px; background: var(--ink); line-height: 1; }
 .board .mid span { font-size: 14px; color: var(--mist); } .board .mid strong { font: 800 24px/1 var(--head); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .board .mid.late strong { color: var(--ember); }
-.icon { width: 44px; height: 44px; border-radius: 10px; background: var(--ink); display: grid; place-items: center; }
+.icon { padding: 0; width: 44px; height: 44px; border-radius: 10px; background: var(--ink); display: grid; place-items: center; }
 .icon svg { width: 24px; height: 24px; fill: currentColor; }
 .down { display: flex; align-items: center; gap: 10px; padding: 3px 12px; min-height: 28px; border-radius: 14px; background: rgba(7, 19, 37, .82); font-weight: 600; font-size: 17px; }
 #hud-down { color: var(--gold); } #hud-spot { color: var(--fog); }
@@ -56,6 +56,9 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 /* ---- the bottom sheet: calls, choices, their drives ---- */
 #sheet { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 520px; padding: 12px calc(12px + var(--rgt)) calc(14px + var(--bot)) calc(12px + var(--lft)); display: grid; gap: 10px; }
 #sheet.solid { background: var(--deep); border-top: 3px solid var(--ink); border-radius: 18px 18px 0 0; box-shadow: inset 0 3px 0 var(--edge); max-height: 78%; overflow-y: auto; touch-action: pan-y; }
+#sheet:not(.solid) { pointer-events: none; touch-action: none; } #sheet:not(.solid) button { pointer-events: auto; } /* taps between the buttons reach the field */
+#sheet.held button, #screen.held button { pointer-events: none; }
+#screen, #sheet.solid, #locker-body { overscroll-behavior: contain; } #screen[data-fits] { touch-action: none; }
 #sheet .cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } #sheet .cap h2 { font-size: 26px; } #sheet .cap span { color: var(--mist); }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .card { display: grid; grid-template-rows: auto 1fr; padding: 0; border-radius: 12px; overflow: hidden; border: 2.5px solid var(--ink); background: var(--fog); color: var(--ink); text-align: center; }
@@ -64,7 +67,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .card svg { width: 100%; display: block; background: #2f7f49; } .card.k-deep svg { background: #2a6f8c; } .card.k-run svg { background: #7a5a2b; } .card.k-screen svg { background: #5b4a94; } .card.k-medium svg { background: #2f7a68; }
 .card b { padding: 6px 4px 2px; font: 700 18px/1.02 var(--body); align-self: end; } .card i { font-style: normal; font-size: 15px; line-height: 1.1; padding: 0 4px 7px; color: #3b5067; font-weight: 600; } .card span { display: grid; align-content: center; min-height: 54px; }
 #hike { flex: 1.7; } .line-tip { justify-self: center; padding: 5px 14px; border-radius: 12px; background: rgba(7, 19, 37, .84); text-align: center; font-size: 17px; line-height: 1.2; } .line-tip b { display: block; font: 800 23px/1.05 var(--head); color: var(--moss); }
-#rocket { position: fixed; right: calc(14px + var(--rgt)); bottom: calc(22px + var(--bot)); width: 78px; height: 78px; border-radius: 50%; background: var(--ember); color: var(--ink); border: 3px solid var(--ink); font: 800 19px/1 var(--head); display: grid; place-content: center; gap: 1px; box-shadow: inset 0 -6px 0 #b04f17; }
+#rocket { touch-action: none; padding: 0 8px; position: fixed; right: calc(14px + var(--rgt)); bottom: calc(22px + var(--bot)); width: 78px; height: 78px; border-radius: 50%; background: var(--ember); color: var(--ink); border: 3px solid var(--ink); font: 800 19px/1 var(--head); display: grid; place-content: center; gap: 1px; box-shadow: inset 0 -6px 0 #b04f17; }
 #rocket.on { background: var(--moss); box-shadow: inset 0 -6px 0 var(--moss-low), 0 0 0 5px rgba(164, 238, 53, .35); } body.lefty-ui #rocket { right: auto; left: calc(14px + var(--lft)); }
 
 /* the other team's drive */
@@ -102,13 +105,15 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .fine { font-size: 16px; color: var(--mist); line-height: 1.3; }
 .link { text-decoration: underline; text-underline-offset: 3px; min-height: 44px; color: var(--mist); font-size: 18px; }
 #art-space { flex: 1; min-height: 34vh; }
+/* the one rule of Easy mode */
+.rule { grid-template-columns: auto 1fr; gap: 14px; align-items: center; } .rule ol { list-style: none; padding: 0; display: grid; gap: 16px; } .rule li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; font-size: 20px; line-height: 1.2; } .rule li span b { display: block; color: var(--moss); } .rule b.disc { width: 30px; height: 30px; border-radius: 50%; display: grid; place-content: center; background: var(--moss); color: var(--ink); font-size: 19px; line-height: 1; }
 
-@media (max-height: 620px) { .btn.go { min-height: 52px; } .card span { min-height: 46px; } .cards svg { max-height: 88px; } }
+@media (max-height: 620px) { #rocket { width: 64px; height: 64px; font-size: 16px; } .btn.go { min-height: 52px; } .card span { min-height: 46px; } .cards svg { max-height: 88px; } }
 /* phone held sideways: calls move to a side panel so the field stays visible */
 @media (orientation: landscape) and (max-height: 520px) {
-  #sheet.solid { left: auto; top: 0; margin: 0; width: min(440px, 52vw); max-height: none; align-content: center; border-top: 0; border-left: 3px solid var(--ink); border-radius: 18px 0 0 18px; box-shadow: inset 3px 0 0 var(--edge); padding-top: calc(12px + var(--top)); }
-  body.panel #hud { right: min(440px, 52vw); }
-  .strip { max-height: 62px; } .plays { min-height: 50px; } .page { max-width: 640px; } #coach { top: calc(88px + var(--top)); } #art-space { min-height: 40vh; }
+  #sheet.solid { left: auto; top: 0; margin: 0; width: min(440px, 52vw); max-height: none; align-content: safe center; padding-left: 14px; border-top: 0; border-left: 3px solid var(--ink); border-radius: 18px 0 0 18px; box-shadow: inset 3px 0 0 var(--edge); padding-top: calc(12px + var(--top)); }
+  #hud { right: auto; width: calc(310px + var(--lft)); } /* over the stands, not over the end of the field */
+  .strip { max-height: 62px; } .plays { min-height: 50px; } .page { max-width: 640px; } #coach { top: calc(88px + var(--top)); left: calc(12px + var(--lft)); transform: none; max-width: 190px; font-size: 18px; } #coach.low { top: auto; bottom: calc(12px + var(--bot)); left: 50%; transform: translateX(-50%); max-width: 56vw; } #art-space { min-height: 40vh; }
   .page.title { gap: 9px; }
   .btn.go { min-height: 50px; } .btn { min-height: 46px; }
 }

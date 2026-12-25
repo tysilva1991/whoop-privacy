@@ -11,6 +11,7 @@
     v: 1, n: 0, at: 0, num: 7, skin: 2, lefty: false, visor: 'clear', kit: kid ? 'green' : 'navy', level: kid ? 'easy' : 'rookie', len: kid ? 'short' : 'normal', stick: 'left', aim: 'drag', sound: true, music: true, buzz: true,
     points: 0, spent: 0, skill: { arm: 0, touch: 0, wheels: 0, vision: 0, line: 0, hands: 0, defense: 0 }, season: null, games: { season: null, quick: null, drill: null }, titles: 0, streak: 0, form: kid ? 0.25 : 0, drill: 0, drillRun: 0, taught: false, usePic: true,
     guard: true, stops: 0, /* play defense or watch it, and how many stops so far: the first few come with a coach */
+    led: 0, ruled: false, /* handoffs explained so far, and whether the one big rule has been shown */
     totals: { games: 0, wins: 0, att: 0, cmp: 0, yds: 0, td: 0, int: 0, rush: 0, rushTd: 0, perfects: 0, dTkl: 0, dSack: 0, dOwnInt: 0 },
     best: { yds: 0, td: 0, long: 0, rating: 0, streak: 0, points: 0 }
   });

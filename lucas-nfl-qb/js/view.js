@@ -33,6 +33,9 @@
       if (mid > 21 && this.sharp > LOW && this.tries < 4) { this.tries++; this.trial = { from: this.sharp, mid }; set(LOW); } else if (mid > 26 && this.sharp <= LOW) this.fx.calm = true;
     }
 
+    /* what the phone or the app lays over the top of the picture, in pixels */
+    get top() { const t = performance.now(); if (!(t - this.topAt < 500)) { this.topAt = t; this.topPx = Math.max(0, parseFloat(getComputedStyle(document.getElementById('hud')).paddingTop) - 8 || 0); } return this.topPx; }
+
     /* ---- camera ---- */
     look(o, k) { Object.assign(this.want, o); if (k) this.k = k; }
     cut(o) { Object.assign(this.want, { yaw: 0, tz: 0, mid: 0.5 }, o); Object.assign(this.now, this.want); this.apply(); }
@@ -66,7 +69,8 @@
 
     /* ---- one frame. dt is game time (slowed while aiming), real is wall time ---- */
     draw(dt, real) {
-      const { ctx, cam: base, stadium: st, play: P } = this, T = st.T, turned = !!(P && P.turned); this.t += real; this.glide(real); if (turned !== !!this.turned) { this.turned = turned; this.fx.turn(); } let cam = base;
+      this.cam = this.main || (this.main = this.cam); /* the stadium's own camera, even if the last picture broke off half way */
+      this.cam.top = this.top; const { ctx, cam: base, stadium: st, play: P } = this, T = st.T, turned = !!(P && P.turned); this.t += real; this.glide(real); if (turned !== !!this.turned) { this.turned = turned; this.fx.turn(); } let cam = base;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.globalAlpha = 1;
       st.update(real, this.hype); ctx.fillStyle = '#0b1a2a'; ctx.fillRect(0, 0, this.w, this.h);
       st.drawSky(ctx, cam); st.drawStands(ctx, cam);
@@ -122,11 +126,11 @@
     }
     /* a small arrowhead bobbing over somebody's helmet */
     nib(p, col, size = 7.5) { const { ctx, u } = this, g = this.crown(p), r = size * u, y = g.y - 6 * u - (this.fx.calm ? 0 : Math.abs(Math.sin(this.t * 5)) * 3 * u); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(g.x, y); ctx.lineTo(g.x + r, y - r * 1.25); ctx.lineTo(g.x - r, y - r * 1.25); ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.fillStyle = col; ctx.fill(); }
-    shoutTap(x, y, col = GO) { const u = this.u; QB.letters.draw(this.ctx, 'TAP!', clamp(x, 50 * u, this.w - 50 * u), Math.max(y, 118 * u), (25 + this.beat * 4) * u, { align: 'center', middle: true, fill: col, stroke: INK, line: 6 * u }); }
+    shoutTap(x, y, col = GO) { const u = this.u; QB.letters.draw(this.ctx, 'TAP!', clamp(x, 50 * u, this.w - 50 * u), Math.max(y, 118 * u + this.top), (25 + this.beat * 4) * u, { align: 'center', middle: true, fill: col, stroke: INK, line: 6 * u }); }
     /* The closing ring: tap as it reaches c. d is whoever is coming (null when that is you), t the time left. */
     closing(c, d, t0, near, tell) {
       const { ctx, cam } = this, u = this.u, g = cam.project(c.x, c.y, 1.5, A), base = g.s * 1.45, t = clamp(t0, 0, 0.75), r = base + t * 118 * u, col = near ? GO : t0 < 0.45 ? WARN : '#ffffff';
-      ctx.strokeStyle = INK; ctx.lineWidth = 6.5; ctx.globalAlpha = clamp((0.78 - t0) * 4, 0, 1) * 0.8; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = near ? 4.4 : 3; ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 6.5; ctx.globalAlpha = clamp((0.78 - t0) * 4, 0, 1) * 0.8; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = near ? 4.4 : 3; ctx.stroke(); if (near) { ctx.globalAlpha *= 0.32; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; } /* filled when it is time, for eyes that cannot tell green from yellow */
       if (d) { const e = cam.project(d.x, d.y, 1.5, B), a = Math.atan2(e.y - g.y, e.x - g.x); ctx.fillStyle = near ? GO : HOT; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(a) * (r - 9), g.y + Math.sin(a) * (r - 9)); ctx.lineTo(g.x + Math.cos(a + 0.2) * (r + 7), g.y + Math.sin(a + 0.2) * (r + 7)); ctx.lineTo(g.x + Math.cos(a - 0.2) * (r + 7), g.y + Math.sin(a - 0.2) * (r + 7)); ctx.closePath(); ctx.fill(); } ctx.globalAlpha = 1;
       if (near && tell) this.shoutTap(g.x, g.y - base - 40 * u);
     }
@@ -182,7 +186,7 @@
       const showing = P.phase === 'live' && !P.call.run && !P.over, pre = P.phase === 'pre' && this.routes > 0.4;
       if (this.aim && this.aim.plan) { this.drawLanding(P); if (!this.aim.cancel) this.drawArc(P); }
       if (showing || pre) for (const k in P.elig) {
-        const p = P.elig[k]; if (P.call.run ? P.call.run.who !== k : p.job === 'stay') continue; const hot = showing && P.best === p, g = this.crown(p), r = (pre ? 11 : hot ? 17 : 12) * u, x = clamp(g.x, r + 5, this.w - r - 5), y = clamp(g.y - r - (hot ? 8 : 5), (hot ? 118 : 104) * Math.min(1, u) + (hot && this.teach ? 26 * u : 0), this.h - 60); p.sx = x; p.sy = y; p.gx = cam.project(p.x, p.y, 1, B).x; p.gy = B.y;
+        const p = P.elig[k]; if (P.call.run ? P.call.run.who !== k : p.job === 'stay') continue; const hot = showing && P.best === p, g = this.crown(p), r = (pre ? 11 : hot ? 17 : 12) * u, x = clamp(g.x, r + 5, this.w - r - 5), y = clamp(g.y - r - (hot ? 8 : 5), (hot ? 118 : 104) * Math.min(1, u) + (hot && this.teach ? 26 * u : 0) + this.top, this.h - 60); p.sx = x; p.sy = y; p.gx = cam.project(p.x, p.y, 1, B).x; p.gy = B.y;
         if (hot) { ctx.globalAlpha = 0.95 - this.beat * 0.55; ctx.strokeStyle = GO; ctx.lineWidth = 4 * u; ctx.beginPath(); ctx.arc(x, y, r + (7 + this.beat * 8) * u, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; if (this.teach) QB.letters.draw(ctx, 'TAP', x, y - r - 23 * u, 17 * u, { align: 'center', middle: true, fill: GO, stroke: INK, line: 5 * u }); }
         this.badge(x, y, r, p.letter, p.color, pre ? 1 : p.openness === undefined ? 0.5 : p.openness, this.aim && this.aim.plan && this.aim.plan.lock === p, pre);
       }

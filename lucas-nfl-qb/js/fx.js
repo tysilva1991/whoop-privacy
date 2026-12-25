@@ -48,7 +48,7 @@
         let x = w.sx, y = w.sy; if (w.x !== undefined) { const p = cam.project(w.x, w.y, w.z || 0); x = p.x; y = p.y; }
         const inn = clamp(w.t / 0.16, 0, 1), k = this.calm ? 1 : easeBack(inn), out = clamp((w.d - w.t) / 0.22, 0, 1), rise = w.still ? 0 : w.t * 26;
         const size = w.size, half = QB.letters.measure(w.str, size) / 2, edge = 12 + half; let s = k * lerp(0.92, 1, out); const fit = (cam.w - 26) / (half * 2 + size * 0.5); if (fit < 1) s *= fit;
-        x = fit < 1 ? cam.w / 2 : clamp(x, edge, cam.w - edge); y = clamp(y - rise, 96, cam.h - 40);
+        x = fit < 1 ? cam.w / 2 : clamp(x, edge, cam.w - edge); y = clamp(y - rise, (cam.top || 0) + 92 + size * Math.min(1, fit) * 0.6, cam.h - 40); /* never behind the scoreboard */
         ctx.save(); ctx.globalAlpha = out; ctx.translate(x, y); ctx.rotate(w.tilt); ctx.scale(s, s);
         QB.letters.draw(ctx, w.str, 0, 0, size, { align: 'center', middle: true, slant: w.slant, fill: w.fill, stroke: w.edge || INK, line: Math.max(4, size * 0.24), deep: size * 0.16, deepFill: INK }); ctx.restore();
       }
