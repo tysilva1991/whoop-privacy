@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lucas NFL QB</title>
+<meta name="claude:search" content="Lucas NFL QB is a football arcade game for phones and tablets. Lucas plays quarterback for Seattle: drag to throw, use the thumbstick to move and tap to dodge. It has an eight-week season with playoffs, a two-minute drill, a locker room with upgrades, and a rookie camp that teaches the controls. Easy mode is made for children: tap the glowing teammate to throw, plain words instead of football jargon, and a separate season.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071325">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Saira+Extra+Condensed:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="field" aria-hidden="true"></canvas>
+<div id="touch" role="application" aria-label="Playing field. Drag to throw, tap to dodge."></div>
+
+<header id="hud" hidden>
+  <div class="board">
+    <div class="side" id="hud-us"><span class="who">SEA</span><span class="pts" id="pts-us">0</span></div>
+    <div class="mid"><span id="hud-q">1st</span><strong id="hud-clock">1:30</strong></div>
+    <div class="side away" id="hud-them"><span class="pts" id="pts-them">0</span><span class="who" id="who-them">POR</span></div>
+    <button id="pause" class="icon" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+  </div>
+  <div class="down"><span id="hud-down">1st &amp; 10</span><span id="hud-spot">Own 25</span><svg class="bolt" viewBox="0 0 12 16" aria-hidden="true"><path d="M7.5 0 1 9h4l-1.5 7L11 6H6.6z"/></svg><span class="heat" id="heat" role="meter" aria-label="Rocket arm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></span></div>
+</header>
+
+<div id="note" role="status" aria-live="polite" hidden></div>
+<div id="coach" role="status" aria-live="polite" hidden></div>
+<section id="sheet" aria-label="Your call" hidden></section>
+<main id="screen" hidden></main>
+
+<noscript>This game needs JavaScript.</noscript>
+<script src="js/core.js"></script>
+<script src="js/lettering.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/players.js"></script>
+<script src="js/stadium.js"></script>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/match.js"></script>
+<script src="js/career.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/view.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
