@@ -78,7 +78,7 @@
           }
           case 'bat': S.play('bat'); fx.sparks(e.x, e.y, e.z || 2, 8, P.swatted ? GO : '#ffffff', 6); S.swell(0.3, 1); if (P.swatted) buzz(20); break;
           case 'drop': S.play('bat'); break;
-          case 'pick': S.play('catch'); S.play('perfect'); S.swell(0.9, 2.6); S.crowd(1.3); v.hype = 1.2; fx.ring(p.x, p.y, '#ffd84d', 4.2, 0.5); fx.sparks(p.x, p.y, 2, 16, '#ffd84d', 8); if (!P.over) shout(['GOT IT! RUN!'], p, { fill: '#ffd84d', size: 30 * v.u, d: 1.2 }); this.freeze(0.1); this.warp(0.6, 0.25); buzz([30, 30, 60]); break;
+          case 'pick': this.touch.recenter(); /* he runs up the field by himself until the thumb moves */ S.play('catch'); S.play('perfect'); S.swell(0.9, 2.6); S.crowd(1.3); v.hype = 1.2; fx.ring(p.x, p.y, '#ffd84d', 4.2, 0.5); fx.sparks(p.x, p.y, 2, 16, '#ffd84d', 8); if (!P.over) shout(['GOT IT! RUN!'], p, { fill: '#ffd84d', size: 30 * v.u, d: 1.2 }); this.freeze(0.1); this.warp(0.6, 0.25); buzz([30, 30, 60]); break;
           case 'loose': S.play('truck'); S.play('first'); shout(['BALL IS OUT!'], p, { fill: GO, size: 28 * v.u, d: 1.2 }); this.warp(0.5, 0.35); S.swell(0.7, 1.8); buzz([40, 40, 80]); break;
           case 'bounce': S.play('bounce'); fx.dust(e.x, e.y, 3, 'rgba(230,236,220,.4)', 1); break;
           case 'over': this.whistleGuard(P, e.result); break;

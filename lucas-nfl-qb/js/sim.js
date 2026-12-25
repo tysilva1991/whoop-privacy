@@ -716,7 +716,7 @@
           const k = 0.24 * smart + 0.06, sx = c.x + c.vx * (k + g * 0.03), sy = c.y + Math.min(g * 0.45, 1.8) + c.vy * 0.05;
           this.go(d, clamp(sx, -HALF, HALF), sy, d.spd, dt, d.acc * 1.5); d.face = Math.atan2(c.x - d.x, c.y - d.y); continue;
         }
-        const behind = c.y - d.y, chase = d.role !== 'DL' && behind > 0.5 ? 1 + clamp(this.runT - 0.8, 0, 2) * 0.085 : 1;
+        const behind = c.y - d.y, chase = d.role !== 'DL' && behind > 0.5 ? 1 + clamp((this.runT || 0) - 0.8, 0, 2) * 0.085 : 1;
         this.go(d, clamp(tx, -HALF, HALF), ty, d.spd * chase, dt);
       }
     }
