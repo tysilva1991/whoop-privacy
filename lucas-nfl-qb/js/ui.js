@@ -68,8 +68,9 @@
 
   const say = (id, text, sub) => { const n = $(id); n.classList.remove('low'); if (!text) { n.hidden = true; n.replaceChildren(); return; } n.replaceChildren(text, sub ? el('small', null, sub) : ''); n.hidden = false; };
   /* A panel that has just opened ignores taps for a moment: they were meant for what was there before. */
-  const free = (s, ms) => { clearTimeout(s.free); s.free = setTimeout(() => s.classList.remove('held'), ms); }, hold = (s, on) => { clearTimeout(s.free); s.classList.toggle('held', on); if (on) { s.till = performance.now() + 1500; free(s, 400); } };
-  addEventListener('pointerdown', () => { for (const s of document.querySelectorAll('.held')) free(s, clamp(s.till - performance.now(), 0, 300)); }, true); /* still drumming: wait for a pause */
+  const free = (s, ms) => { clearTimeout(s.free); s.free = setTimeout(() => s.classList.remove('held'), ms); }; let skipped = -9999; /* when a tap last skipped a result: more taps may follow */
+  const hold = (s, on) => { clearTimeout(s.free); s.classList.toggle('held', on); if (on) { const t = performance.now(), more = t - skipped < 150; s.wait = more ? 600 : 300; s.till = t + (more ? 4000 : 1500); free(s, more ? 600 : 400); } };
+  addEventListener('pointerdown', () => { for (const s of document.querySelectorAll('.held')) free(s, clamp(s.till - performance.now(), 0, s.wait)); }, true); /* still drumming: wait for a pause */
   const sheet = (solid, ...kids) => { const s = $('sheet'), was = !s.hidden && s.classList.contains('solid'); s.replaceChildren(...kids.flat().filter(Boolean)); s.classList.toggle('solid', !!solid); s.hidden = !kids.length; s.classList.remove('in'); if (kids.length) { void s.offsetWidth; s.classList.add('in'); } hold(s, !!solid && kids.length > 0 && !was); s.style.touchAction = solid && s.scrollHeight > s.clientHeight + 1 ? 'pan-y' : 'none'; document.body.classList.toggle('panel', !!solid && kids.length > 0); if (QB.ui.onpanel) QB.ui.onpanel(!!solid && kids.length > 0); return s; };
   const fits = () => { const s = $('screen'); s.toggleAttribute('data-fits', s.scrollHeight <= s.clientHeight + 1); }; /* nothing to scroll: the bottom buttons need no backing */
   const screen = (cls, ...kids) => { const s = $('screen'), was = !s.hidden; s.replaceChildren(...kids.flat().filter(Boolean)); s.className = cls || ''; s.hidden = !kids.length; s.scrollTop = 0; hold(s, kids.length > 0 && !was); document.body.classList.toggle('menu', kids.length > 0); fits(); return s; };
@@ -95,7 +96,7 @@
     /* a thumb that never left the glass goes on steering in the next snap */
     keep() { const f = this.lead; if (f && !this.stick) this.stick = Object.assign(f, { x0: f.x, y0: f.y, moved: 0, run: true, used: false, old: true }); }
     /* somebody else is under the thumb now: start from where it rests */
-    recenter() { for (const f of this.on.values()) Object.assign(f, { x0: f.x, y0: f.y, moved: 0, used: false, run: true }); }
+    recenter(same) { for (const f of this.on.values()) Object.assign(f, { x0: f.x, y0: f.y, moved: 0, own: !!same && (f.own || f.used), used: false, run: true }); } /* same: the thumb that steered goes on steering, and a tapping finger that slips does not take over */
     /* the ball is snapped with a finger already down: it goes to work from where it rests */
     settle(run) {
       const f = [...this.on.values()].find(f => this.zone(f.x, f.y)) || (run && !this.aim ? this.lead : null); if (f && !this.stick && f !== this.aim) this.stick = f; if (run && !this.stick) { this.stick = this.aim; this.aim = null; }
@@ -103,8 +104,8 @@
     }
     zone(x, y) { const w = innerWidth, h = innerHeight, left = this.side === 'left' ? x < w * 0.46 : x > w * 0.54; return left && y > h * 0.66; }
     down(id, x, y) {
-      const g = this.g, f = { id, x0: x, y0: y, x, y, t: performance.now(), moved: 0, far: 0, live: false, run: false, used: false }; this.on.set(id, f); if (g.tapAny && g.tapAny(x, y)) return; const P = g.P; if (!P) return;
-      const s = this.stick; if (P.turned) { const busy = !!s && s.used, now = busy || P.ripe; if (now) P.tap(); if (!busy) this.stick = Object.assign(f, { run: true, used: now }); return; } /* defense: one thumb does it all, and a tap at the right moment counts as soon as it lands */
+      const g = this.g, f = { id, x0: x, y0: y, x, y, t: performance.now(), moved: 0, far: 0, live: false, run: false, used: false }; this.on.set(id, f); if (g.tapAny) { skipped = performance.now(); if (g.tapAny(x, y)) return; } const P = g.P; if (!P) return;
+      const s = this.stick; if (P.turned) { const busy = !!s && (s.used || !!s.own), now = busy || P.ripe; if (now) P.tap(); if (!busy) this.stick = Object.assign(f, { run: true, used: now }); return; } /* defense: one thumb does it all, and a tap at the right moment counts as soon as it lands */
       const run = P.phase === 'run' || P.phase === 'ret' || P.phase === 'air' || P.call.run;
       if (P.phase === 'air' && !P.over) { if (s || !this.zone(x, y) || P.ball.T - P.ball.t < 0.6) P.tap(); /* else a thumb getting ready to steer, not a catch */ if (!s) this.stick = Object.assign(f, { used: true }); return; }
       if (run) { if (s && (s.used || !this.zone(x, y) || this.zone(s.x0, s.y0))) { P.tap(); return; } this.stick = Object.assign(f, { run: true }); return; }
@@ -114,7 +115,7 @@
     move(id, x, y) {
       const P = this.g.P, a = this.aim, f = this.on.get(id) || (a && a.id === id ? a : null); let s = this.stick; if (!f) return; f.x = x; f.y = y; if (Math.hypot(x - f.x0, y - f.y0) > 11) f.moved = performance.now();
       /* Somebody is running and the finger that should steer is missing or only resting: the one that slides does it, whatever it was put down for. */
-      if (f !== s && f.moved && P && !P.over && (P.turned || P.phase === 'run' || P.phase === 'ret' || P.phase === 'air') && (!s || Math.hypot(s.x - s.x0, s.y - s.y0) < 11)) { if (f === a) { this.aim = null; this.g.aimEnd(true); f.x0 = x; f.y0 = y; } s = this.stick = Object.assign(f, { run: true, used: true, old: true }); }
+      if (f !== s && f.moved && P && !P.over && (P.turned || P.phase === 'run' || P.phase === 'ret' || P.phase === 'air') && (!s || (!s.own && Math.hypot(s.x - s.x0, s.y - s.y0) < 11))) { if (f === a) { this.aim = null; this.g.aimEnd(true); f.x0 = x; f.y0 = y; } s = this.stick = Object.assign(f, { run: true, used: true, old: true }); }
       if (s === f) { if (!s.used && Math.hypot(x - s.x0, y - s.y0) > 11) s.used = true; const R = 54, d = Math.hypot(x - s.x0, y - s.y0); if (d > R * 1.5) { s.x0 = x - (x - s.x0) / d * R * 1.5; s.y0 = y - (y - s.y0) / d * R * 1.5; } } else if (a === f) { a.far = Math.max(a.far, Math.hypot(x - a.x0, y - a.y0)); if (!a.live && a.far > 12) { a.live = true; this.g.aimStart(); } }
     }
     up(id, lost) {

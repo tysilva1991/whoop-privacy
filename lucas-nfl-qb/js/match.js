@@ -290,7 +290,7 @@
 
     /* ---- the other team's drive, one snap at a time ---- */
     /* how much better they are than Seattle's defense, about 1 to 9 */
-    get edge() { const s = this.s, lv = this.lv; return this.ratings().off * 0.8 * lv.foe + 1.5 - (lv.soft || 0) - (s.skill.defense || 0) * 0.95 - (s.place === 'H' ? 0.35 : -0.35); }
+    get edge() { const s = this.s, lv = this.lv; return this.ratings().off * 0.8 * lv.foe + 1.5 - (lv.soft || 0) - (s.skill.defense || 0) * 0.55 - (s.place === 'H' ? 0.35 : -0.35); }
     /* Kneel, field goal, punt, or an ordinary snap? Decided once for each snap. played: somebody is out there to stop it. */
     foePlan(played) {
       const s = this.s, d = s.d; if (d.plan) return d.plan; const need = s.us - s.them, kick = 100 - d.spot + 17, last = !s.ot && s.clock < 9 && (s.q === 2 || s.q === 4), go = Math.max(1, d.first - d.spot);

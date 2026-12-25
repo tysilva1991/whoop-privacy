@@ -35,7 +35,7 @@
 
     frame(t) {
       requestAnimationFrame(n => this.frame(n)); const ms = this.last ? t - this.last : 16; this.last = t; if (this.off || document.hidden) return;
-      if ($('screen').className === 'full' && !$('screen').hidden) return; /* nothing of the field shows */
+      if ($('screen').classList.contains('full') && !$('screen').hidden) return; /* nothing of the field shows */
       if (ms < 200 && this.touched) this.view.pace(ms); /* before drawing, since it may resize the canvas; browsers hold embedded pages back until the first touch */ this.game.update(Math.min(ms / 1000, 0.05));
     }
 

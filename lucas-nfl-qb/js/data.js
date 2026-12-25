@@ -39,8 +39,8 @@
   const MATES = {
     X: { name: 'Espresso', num: 11, letter: 'E', color: '#ff9d3d', spd: 9.35, acc: 17, hands: 0.72, power: 0.06, bulk: 0.95, skin: SKIN[4], blurb: 'Fastest legs on the team. Give the deep ball some air.' },
     Z: { name: 'Skyline', num: 84, letter: 'S', color: '#56c7ff', spd: 8.7, acc: 15, hands: 0.88, power: 0.1, bulk: 1.02, skin: SKIN[2], blurb: 'Wins jump balls.' },
-    Y: { name: 'Timber', num: 88, letter: 'T', color: '#ffe14d', spd: 7.9, acc: 13, hands: 0.84, power: 0.24, bulk: 1.18, skin: SKIN[0], blurb: 'Tight end. Hard to bring down.' },
-    B: { name: 'Tugboat', num: 32, letter: 'B', color: '#ff6b6b', spd: 8.5, acc: 16, hands: 0.72, power: 0.2, bulk: 1.12, skin: SKIN[3], blurb: 'Takes the handoffs and pushes the pile.' }
+    Y: { name: 'Cedar', num: 88, letter: 'C', color: '#ffe14d', spd: 7.9, acc: 13, hands: 0.84, power: 0.24, bulk: 1.18, skin: SKIN[0], blurb: 'Tight end. Hard to bring down.' },
+    B: { name: 'Tugboat', num: 32, letter: 'T', color: '#ff8fd0', spd: 8.5, acc: 16, hands: 0.72, power: 0.2, bulk: 1.12, skin: SKIN[3], blurb: 'Takes the handoffs and pushes the pile.' }
   };
   const LINE = [{ num: 72, skin: SKIN[1] }, { num: 60, skin: SKIN[5] }, { num: 75, skin: SKIN[2] }];
 
@@ -85,7 +85,7 @@
     { id: 'angle', name: 'Pike Street', kind: 'short', form: 'trips', r: { X: 'curl', Z: 'out', Y: 'corner', B: 'angle' }, tip: 'Tugboat cuts back under the linebackers.' },
     { id: 'curls', name: 'Curl up', kind: 'medium', form: 'spread', r: { X: 'curl', Z: 'curl', Y: 'corner', B: 'flat' }, tip: 'Wait for the turn, then throw.' },
     { id: 'flood', name: 'High tide', kind: 'medium', form: 'trips', r: { X: 'dig', Z: 'go', Y: 'out', B: 'wheel' }, tip: 'Three heights on one side.' },
-    { id: 'dagger', name: 'Dagger', kind: 'medium', form: 'spread', r: { X: 'dig', Z: 'comeback', Y: 'seam', B: 'flat' }, tip: 'Timber clears the middle for Espresso.' },
+    { id: 'dagger', name: 'Dagger', kind: 'medium', form: 'spread', r: { X: 'dig', Z: 'comeback', Y: 'seam', B: 'flat' }, tip: 'Cedar clears the middle for Espresso.' },
     { id: 'levels', name: 'Hill climb', kind: 'medium', form: 'bunch', r: { X: 'post', Z: 'over', Y: 'drag', B: 'flat' }, tip: 'Crossers at two depths.' },
     { id: 'verts', name: 'All gas', kind: 'deep', form: 'empty', r: { X: 'go', Z: 'go', Y: 'seam', B: 'seam' }, tip: 'Four straight up the field. Hold on tight.' },
     { id: 'postwheel', name: 'Mountain is out', kind: 'deep', form: 'spread', r: { X: 'post', Z: 'dig', Y: 'corner', B: 'wheel' }, tip: 'Espresso takes the top off.' },
@@ -101,17 +101,18 @@
 
   /* How hard the league plays. Smaller react is quicker. slow: how far time slows while Lucas aims.
      wob: how much throws wander. grab: extra chance to hold a catch. arrow and posts: speed and width of the kicking game.
-     Easy mode adds: rest (nobody beats a block sooner than this), lock (how near a finger must be), blitz (how often), tough (shrugs off a tackle),
+     screen: seconds longer that the line holds on a screen. chase: speed of a rusher nobody blocks. near: Rookie, how far time slows just before Lucas is hit.
+     Easy mode adds: rest (nobody beats a block sooner than this), lock (how near a finger must be), blitz (how often), tug (Tugboat stays home to block one), tough (shrugs off a tackle),
      pips and window (more dodges, longer dodges), soft (takes the edge off their offense), start (where Seattle's drives begin), pace (speed of the clock on the field while Lucas looks).
      It also slides toward the values under `up` for somebody who keeps winning, and back again after a loss: see tune(). */
   const LEVELS = {
     easy: {
-      name: 'Easy', kid: true, react: 1.8, spd: 0.92, shed: 2.3, rest: 3.4, assist: 1, lock: 8, slow: 0.16, threat: 0.28, pick: 0.06, foe: 0.5, soft: 1.4, wob: 0.55, grab: 0.17, blitz: 0.35, tough: 0.1, pips: 1, window: 0.16, arrow: 0.55, posts: 4.8, start: 30, pace: 0.8,
+      name: 'Easy', kid: true, tug: true, screen: 0.7, react: 1.8, spd: 0.92, shed: 2.3, rest: 3.4, assist: 1, lock: 8, slow: 0.16, threat: 0.28, pick: 0.06, foe: 0.5, soft: 1.4, wob: 0.55, grab: 0.17, blitz: 0.35, tough: 0.1, pips: 1, window: 0.16, arrow: 0.55, posts: 4.8, start: 30, pace: 0.8,
       up: { react: 1.15, spd: 0.99, shed: 1.2, rest: 1.8, pick: 0.45, foe: 0.95, soft: -0.4, wob: 0.8, grab: 0.02, blitz: 0.9, tough: 0, window: 0.06, arrow: 0.7, posts: 4.1, start: 25, pace: 0.92 }
     },
-    rookie: { name: 'Rookie', react: 1.4, spd: 0.94, shed: 1.35, assist: 0.82, slow: 0.26, threat: 0.45, pick: 0.6, foe: 0.8, wob: 0.72, grab: 0.06, arrow: 0.8, posts: 3.7, blurb: 'Strong aim help, slower rush.' },
-    pro: { name: 'Pro', react: 1, spd: 1, shed: 1, assist: 0.55, slow: 0.36, threat: 0.62, pick: 1, foe: 1, wob: 1, grab: 0, arrow: 1, posts: 3.15, blurb: 'A fair fight.' },
-    legend: { name: 'Legend', react: 0.74, spd: 1.045, shed: 0.8, assist: 0.22, slow: 0.52, threat: 0.85, pick: 1.25, foe: 1.18, wob: 1, grab: 0, arrow: 1.18, posts: 3.15, blurb: 'Little help. They read your eyes.' }
+    rookie: { name: 'Rookie', react: 1.4, spd: 0.94, shed: 1.35, assist: 0.82, slow: 0.26, near: 0.4, threat: 0.4, window: 0.06, blitz: 0.75, chase: 0.9, screen: 0.5, pick: 0.6, foe: 0.8, wob: 0.72, grab: 0.06, arrow: 0.8, posts: 3.7, blurb: 'Strong aim help, slower rush.' },
+    pro: { name: 'Pro', react: 1, spd: 1, shed: 1, assist: 0.55, slow: 0.36, threat: 0.62, screen: 0.4, pick: 1, foe: 1, wob: 1, grab: 0, arrow: 1, posts: 3.15, blurb: 'A fair fight.' },
+    legend: { name: 'Legend', react: 0.74, spd: 1.045, shed: 0.8, assist: 0.22, slow: 0.52, threat: 0.85, screen: 0.3, pick: 1.25, foe: 1.18, wob: 1, grab: 0, arrow: 1.18, posts: 3.15, blurb: 'Little help. They read your eyes.' }
   };
   /* A level's numbers, moved a share t (0 to 1) of the way toward its `up` values. */
   const slide = (lv, t = 0) => { if (!lv.up || !(t > 0)) return lv; const o = Object.assign({}, lv), k = Math.min(1, t); for (const n in lv.up) o[n] += (lv.up[n] - lv[n]) * k; return o; };

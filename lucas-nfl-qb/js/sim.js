@@ -98,6 +98,7 @@
         if (def === 'goal') zone(fs, 0, Math.min(L + 7, 106), 12, 8);
       }
       if (blitz && !creep) l1.disguised = true;
+      if (blitz && lvl.tug && !run && !c.screen) { const b = this.elig.B; b.job = 'stay'; b.path = null; } /* Tugboat stays home to block */
     }
 
     setRoute(p, name) {
@@ -118,12 +119,13 @@
       const b = this.ball; b.state = 'snap'; b.t = 0; b.T = this.under ? 0.1 : 0.24; b.x0 = 0; b.y0 = this.los - 0.3;
       const hold = 5.5 * (1 + 0.075 * sk.line) * (1.24 - 0.045 * this.foe.rush) * lvl.shed;
       for (const d of this.front) d.hold = Math.max(lvl.rest || 0.9, hold * Math.pow(-Math.log(r.range(0.02, 0.995)), 1 / 3));
-      if (this.call.screen) for (const d of this.front) d.hold = r.range(0.75, 1.15) * (lvl.kid ? 1.8 : 1);
+      if (this.call.screen) for (const d of this.front) d.hold = r.range(0.75, 1.15) * (lvl.kid ? 1.8 : 1) + (lvl.screen || 0);
       for (const p of this.men) if (p.act !== 'gun') this.act(p, 'move');
       this.act(this.qb, 'gun');
       for (const d of this.back) d.react = r.range(0.42, 0.75) * lvl.react * (1.2 - d.skill * 0.04) * (run && run.wide ? 1.15 : 1);
       if (run) { for (const d of this.front) d.hold = Math.max(0.8, (1.5 + r.range(0, 1.9)) * (1 + 0.08 * sk.line) * (1.2 - 0.04 * this.foe.rush) * Math.min(lvl.shed, 1.5)); }
       if (run) for (const d of this.back) if (d.role === 'LB' && Math.sign(d.x) !== Math.sign(run.lane * this.flip || 1)) d.react += 0.34;
+      if (run && run.who === 'X' && !this.turned) for (const d of this.back) d.react += 0.55; /* the fake to Tugboat holds them */
       if (run && run.who === 'Q') this.runner = this.qb;
       else if (run) this.runner = this.elig[run.who];
     }
@@ -269,7 +271,7 @@
 
     /* ---- the trenches ---- */
     lineWork(dt) {
-      const q = this.carrier || this.qb, L = this.los, isRun = !!this.call.run || this.phase === 'run', screen = this.call.screen && this.t > 0.85;
+      const q = this.carrier || this.qb, L = this.los, isRun = !!this.call.run || this.phase === 'run', screen = this.call.screen && this.t > 0.85 + (this.lv.screen || 0);
       const free = [];
       for (const d of this.men) if (d.side === 'D' && d.mode === 'rush' && !d.pair && d.down <= 0) free.push(d);
       this.line.forEach((o, i) => {
@@ -322,7 +324,7 @@
         if (d.fresh !== undefined && d.fresh < 0.18) { d.fresh += dt; this.push(d, 0, -1.5, dt); continue; }
         if (this.t < 0.12 && d.role === 'LB') continue;
         const lead2 = clamp(near2(d, q) / 9, 0, 0.5), wide = d.y > L + 0.4 ? (d.lane || 0) * 0.7 + (d.blitz ? Math.sign(d.x) * 0.9 : 0) : 0;
-        this.go(d, q.x + q.vx * lead2 + wide, q.y + q.vy * lead2, d.spd, dt);
+        this.go(d, q.x + q.vx * lead2 + wide, q.y + q.vy * lead2, d.spd * (this.lv.chase || 1) * (this.turned ? 1 : 1 - this.sk.line * 0.035), dt);
       }
     }
 
@@ -617,7 +619,7 @@
         let p;
         if (!ds.length) p = 0.985 - this.wet * 0.035 - (dive ? 0.16 : 0) + hands * 0.01;
         else {
-          p = 0.3 + hands * 0.42 + this.sk.hands * 0.025 - ds[0][1].skill * 0.033 * this.lv.foe + clamp(ds[0][0] - dr, -1, 1) * 0.24 - (ds.length - 1) * 0.12 - (dive ? 0.12 : 0) - this.wet * 0.04;
+          p = 0.3 + hands * 0.42 + this.sk.hands * 0.025 + (this.turned ? 0 : this.sk.touch * 0.022) - ds[0][1].skill * 0.033 * this.lv.foe + clamp(ds[0][0] - dr, -1, 1) * 0.24 - (ds.length - 1) * 0.12 - (dive ? 0.12 : 0) - this.wet * 0.04;
           if (tap === 2) p += 0.26; else if (tap === 1) p += 0.12;
           if (b.rocket) p += 0.3;
         }
@@ -627,8 +629,8 @@
           this.snag(R, ds, dive, tap); return;
         }
         if (ds.length) {
-          const d = ds[0][1], pi = (0.16 + d.skill * 0.02) * this.lv.pick * (ds[0][0] < dr ? 1.6 : 0.65);
-          if (inside && r.chance(clamp(pi, 0, 0.6))) { this.pick(d); return; }
+          const d = ds[0][1], pi = (0.16 + d.skill * 0.02) * this.lv.pick * (ds[0][0] < dr ? 1.6 : 0.65) * (this.turned ? 1 : 1 - this.sk.touch * 0.08);
+          if (inside && !b.rocket && r.chance(clamp(pi, 0, 0.6))) { this.pick(d); return; }
           this.act(d, 'reach'); this.knock(d, 'bat'); return;
         }
         this.knock(R, 'drop'); return;
@@ -651,7 +653,7 @@
       for (const k in this.elig) if (this.elig[k] !== R) this.elig[k].mode = 'lead';
       this.qb.mode = 'watch';
       this.emit('catch', { p: R, x: b.x1, y: b.y1, contested: ds.length > 0, dive, d: b.d, rocket: b.rocket, tap });
-      if (R.y >= 100) { this.finish('td', { y: 100 }); return; }
+      if (R.y >= 100 || (dive && b.y1 >= 100)) { this.finish('td', { y: 100 }); return; }
       if (dive) { R.down = 9; this.finish('tackle', { y: Math.max(b.y1, R.y), stop: false, dive: true }); return; }
       this.act(R, 'move'); R.boost = tap === 2 ? 1.1 : 0;
       let shaken = false;
@@ -771,7 +773,7 @@
         const sharp = c.dodgeT < 0.17 + (this.lv.window || 0);
         this.dodges++;
         if (sharp) { /* clean getaway: keeps the dodge, finds a burst, and anyone else in reach whiffs too */
-          this.beaten(d, s); this.perfects++; this.pips = Math.min(this.maxPips, this.pips + 1); c.boost = 0.7;
+          this.beaten(d, s); this.perfects++; if (!this.lv.kid) this.pips = Math.min(this.maxPips, this.pips + 1); /* the wide green window of Easy mode would never run out */ c.boost = 0.7;
           for (const e of this.men) if (e !== d && e.side === 'D' && !e.pair && e.down <= 0 && near2(e, c) < 1.7) this.beaten(e, Math.sign(e.x - c.x) || 1, 0.9);
         } else { this.beaten(d, s, 0.8); if (this.phase === 'run') c.slow = 0.6; } /* got away, but it cost some speed */
         c.dodge = Math.max(c.dodge, 0.12);
@@ -810,7 +812,7 @@
       if (!c || c.dodge > 0 || c.cool > 0 || this.pending) return null;
       if (this.pips <= 0) { this.emit('gassed', { p: c }); return null; }
       this.pips--; this.used = (this.used || 0) + 1; this.aiming = false;
-      c.dodge = Math.max(0.24, 0.45 - this.used * 0.05) + (this.lv.window || 0); c.dodgeT = 0; c.cool = 0.5;
+      c.dodge = Math.max(0.24, 0.45 - this.used * 0.05) + (this.lv.window || 0) + this.sk.wheels * 0.025; c.dodgeT = 0; c.cool = 0.5;
       const th = this.threat && this.threat.d;
       let side = this.stick.on && Math.abs(this.stick.x) > 0.3 ? Math.sign(this.stick.x) : 0, style = 'juke';
       if (th) {
@@ -829,7 +831,7 @@
 
     /* ---- after an interception Lucas can run the thief down ---- */
     ret(dt) {
-      const c = this.carrier, q = this.qb, s = this.stick; this.retT += dt;
+      const c = this.carrier, q = this.qb, s = this.stick; this.retT += dt; const late = clamp(this.retT - 2.4, 0, 3) * 0.16; /* he tires, the chase closes in */
       let best = null, bd = 8; for (const p of this.men) if (p.side === 'O' && p.down <= 0) { const g = near2(p, c); if (p.y < c.y + 1 && g < bd) { bd = g; best = p; } }
       let dx = best ? clamp((c.x - best.x) * 0.5, -0.9, 0.9) : -Math.sign(c.x) * 0.2; const m = hyp(dx, 1);
       if (c.down <= 0) this.push(c, dx / m * c.spd * 0.9, -c.spd * 0.9 / m, dt);
@@ -837,8 +839,8 @@
         if (p === c || p.down > 0) continue;
         this.act2(p, p.lunge ? 'lunge' : 'move'); p.face = null;
         if (p.lunge) { p.lunge.t -= dt; p.vx = p.lunge.vx; p.vy = p.lunge.vy; if (p.lunge.t <= 0) { p.lunge = null; p.down = 1.2; this.act(p, 'whiff', 0.4); continue; } } else if (p.side === 'O') {
-          if (p === q && s.on && hyp(s.x, s.y) > 0.1) this.push(q, s.x * q.spd * 1.1, s.y * q.spd * 1.1, dt, 26);
-          else { const g = near2(p, c), t = clamp(g / 12, 0, 1); this.go(p, c.x + c.vx * t, c.y + c.vy * t, p.spd * (p === q ? 0.96 : 0.85), dt); }
+          if (p === q && s.on && hyp(s.x, s.y) > 0.1) this.push(q, s.x * q.spd * (1.1 + late), s.y * q.spd * (1.1 + late), dt, 26);
+          else { const g = near2(p, c), t = clamp(g / 12, 0, 1); this.go(p, c.x + c.vx * t, c.y + c.vy * t, p.spd * ((p === q ? 0.96 : 0.85) + late), dt); }
         } else this.go(p, c.x + (p.id % 5 - 2) * 2.4, c.y - 4, p.spd * 0.7, dt);
         if (p.side === 'O' && near2(p, c) < 1.12) {
           const sure = p === q ? 1 : 0.6; if (this.rng.chance(sure)) { this.act(p, 'wrap', 0.34); p.down = 9; c.down = 9; this.act(c, 'fall', 0.42, 1); this.emit('tackle', { p: c, d: p, x: c.x, y: c.y, force: 8, save: p === q }); this.finish('int', { y: c.y, turnover: true, by: p, save: p === q }); return; }
@@ -846,12 +848,13 @@
         }
       }
       if (c.y <= 0) { this.finish('int', { y: 0, turnover: true, six: true }); return; }
-      if (this.retT > 5) this.finish('int', { y: c.y, turnover: true });
+      if (this.retT > 9) this.finish('int', { y: c.y, turnover: true });
     }
 
     bounds() {
       const c = this.phase === 'run' || this.phase === 'ret' ? this.carrier : this.phase === 'live' && this.ball.state === 'held' ? (this.carrier || this.qb) : null;
       if (!c) return;
+      if (c.side === 'O' && c.y < -9.8) { this.emit('oob', { x: c.x, y: c.y }); this.finish(this.phase === 'live' ? 'sack' : 'tackle', { y: c.y, stop: true, oob: true }); return; } /* out over the back of the end zone */
       if (this.phase === 'run' && c.y >= 100 && Math.abs(c.x) < HALF + 0.4) { this.finish('td', { y: 100 }); return; }
       if (Math.abs(c.x) > HALF) {
         if (this.phase === 'ret') { this.finish('int', { y: c.y, turnover: true }); return; }

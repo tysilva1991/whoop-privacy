@@ -17,16 +17,16 @@
       kid: true, stay: true, zoom: 12.5, run: 1.2, auto: 0.95, wrap: 0.9, mates: 0.5, green: 0.2, early: 0.6, trip: 0.3, reach: 1.9, gold: 0.25, strip: 0.07, magnet: 0.8, cone: 1.25, hang: 0.14, slow: 0.3, pace: 0.9, first: 1.15, look: 0.75, float: 1.4, freeze: 0.28, wits: 0.7, pick: 0.35, react: 1.5, shed: 1.35, base: 0.3,
       up: { zoom: 11, run: 1.12, wrap: 0.8, mates: 0.47, green: 0.12, early: 0.4, reach: 1.6, gold: 0.05, strip: 0.055, first: 1, look: 0.58, float: 1.22, freeze: 0.16, wits: 0.88, react: 1.55, shed: 1.25, base: 0.36 }
     },
-    rookie: { run: 1.13, auto: 0.9, wrap: 0.76, mates: 0.73, green: 0.1, early: 0.16, trip: 0.75, reach: 1.2, gold: -0.25, strip: 0.05, magnet: 0.5, cone: 0.9, hang: 0.34, slow: 0.42, pace: 1, first: 1.05, look: 0.55, float: 1.14, freeze: 0.18, wits: 0.65, pick: 0.4, react: 1, base: 0.7 },
-    pro: { run: 1.09, auto: 0.88, wrap: 0.68, mates: 0.74, green: 0.04, early: 0.08, trip: 0.85, reach: 1.3, gold: -0.2, strip: 0.045, magnet: 0.35, cone: 0.75, hang: 0.45, slow: 0.55, pace: 1, first: 0.95, look: 0.42, float: 1.07, freeze: 0.2, wits: 0.85, pick: 0.4, react: 1, base: 0.32 },
-    legend: { run: 1.05, auto: 0.86, wrap: 0.58, mates: 0.74, green: 0, early: 0, trip: 0.95, reach: 1.15, gold: -0.4, strip: 0.04, magnet: 0.15, cone: 0.6, hang: 0.6, slow: 0.72, pace: 1, first: 0.88, look: 0.3, float: 1.02, freeze: 0.15, wits: 1, pick: 0.4, react: 1, base: 0.2 }
+    rookie: { run: 1.02, auto: 0.87, wrap: 0.66, mates: 0.7, green: 0.04, early: 0.14, trip: 0.78, reach: 0.95, gold: -1, strip: 0.02, magnet: 0.3, cone: 0.9, hang: 0.6, slow: 0.5, pace: 1, first: 0.98, look: 0.28, float: 0.98, freeze: 0.18, wits: 0.82, pick: 0.4, react: 1, base: 0.9 },
+    pro: { run: 1, auto: 0.86, wrap: 0.62, mates: 0.66, green: 0.02, early: 0.08, trip: 0.85, reach: 1, gold: -0.6, strip: 0.02, magnet: 0.2, cone: 0.75, hang: 0.62, slow: 0.55, pace: 1, first: 0.95, look: 0.26, float: 0.97, freeze: 0.2, wits: 0.85, pick: 0.4, react: 1, base: 0.7 },
+    legend: { run: 1, auto: 0.86, wrap: 0.58, mates: 0.7, green: 0, early: 0, trip: 0.95, reach: 0.95, gold: -0.7, strip: 0.02, magnet: 0.15, cone: 0.6, hang: 0.6, slow: 0.72, pace: 1, first: 0.88, look: 0.26, float: 0.97, freeze: 0.15, wits: 1, pick: 0.4, react: 1, base: 0.4 }
   };
   const NUMS = { X: 17, Z: 81, Y: 86, B: 28 }, FRONT = [{ num: 70 }, { num: 64 }, { num: 78 }];
 
   class Stand extends QB.Play {
     /* o: los and first (from their own goal line), call, flip, def, level, form, edge (how strong the rivals are here, see Match.edge), stop (Seattle's Defense upgrades: every one still counts against the very best), num, legs, wise (how used they are to Lucas rushing, 0 to 3), lesson, wet, rng */
     constructor(o) {
-      const lv = Object.assign({ assist: 1, lock: 8, spd: 1, shed: 1, foe: 1, wob: 1, grab: 0, tough: 0, window: 0, pips: 0, threat: 1 }, QB.slide(GUARD[o.level] || GUARD.pro, o.form)), t = clamp((o.edge - 1.5) / 5 + (lv.base || 0), -0.2, 1.5 - 0.19 * (o.stop || 0)), cast = {}, wise = o.wise || 0;
+      const lv = Object.assign({ assist: 1, lock: 8, spd: 1, shed: 1, foe: 1, wob: 1, grab: 0, tough: 0, window: 0, pips: 0, threat: 1 }, QB.slide(GUARD[o.level] || GUARD.pro, o.form)), t = clamp((o.edge - 1.5) / 5 + (lv.base || 0), -0.2, 1.5 - 0.11 * (o.stop || 0)), cast = {}, wise = o.wise || 0;
       const c = t - 0.5; lv.mates -= 0.12 * c; lv.wrap -= 0.1 * c; lv.freeze *= 1 - 0.5 * c; lv.react *= 1 + 0.25 * c; /* good teams are hard to bring down and hard to surprise */
       if (o.lesson) Object.assign(lv, { wrap: 1, strip: 0, wits: 0, early: 0.6, trip: 0.3, freeze: 0.6 }); /* the first stops ever, with a coach: see guard.js */
       for (const k in QB.MATES) { const m = QB.MATES[k]; cast[k] = Object.assign({}, m, { num: NUMS[k], name: '', skin: null, spd: m.spd * (0.95 + 0.07 * t), hands: m.hands - 0.04 + 0.06 * t, power: m.power + 0.04 * t }); }
@@ -147,7 +147,7 @@
       if (this.result && this.result.fumble) { c.ball = null; Object.assign(this.ball, { state: 'loose', x: c.x, y: c.y, z: 1.3, vx: this.rng.range(-3, 3), vy: this.rng.range(-4, 0), vz: 5.5 }); this.emit('loose', { p: c, x: c.x, y: c.y }); }
     }
     finish(kind, o = {}) {
-      if (this.over) return; if (kind === 'td' && this.how && this.how.mine && this.how.sure && this.carrier.y < 99.7) { kind = 'tackle'; o = { y: 99.4, by: this.me }; } /* a perfect tackle does not fall over the line */
+      if (this.over) return; if (kind === 'td' && this.how && this.how.mine && this.how.sure && this.carrier.y < 100) { kind = 'tackle'; o = { y: 99.4, by: this.me }; } /* a perfect tackle does not fall over the line */
       super.finish(kind, o); const r = this.result; r.mine = !r.td && (!!(this.how && this.how.mine) || (kind === 'int' && this.thief === this.lucas) || !!this.swatted); r.sure = !!(this.how && this.how.sure); r.rushed = !!this.rushed;
       if (this.strip && (kind === 'tackle' || kind === 'sack') && !r.safety && !r.oob) { r.fumble = true; r.turnover = true; }
     }
@@ -170,7 +170,7 @@
     ret(dt) {
       const c = this.carrier, s = this.pad, lv = this.lv; this.retT += dt; if (c.y <= 0) { this.finish('int', { y: 0, turnover: true, six: true }); return; } let near = null, bd = 8; for (const p of this.men) if (p.side === 'O' && p.down <= 0) { const g = gap(p, c); if (p.y < c.y + 1 && g < bd) { bd = g; near = p; } }
       let dx = near ? clamp((c.x - near.x) * 0.5, -0.9, 0.9) : -Math.sign(c.x) * 0.2, dy = 1, k = 1; if (s.on) { dx = -s.x * 1.12; dy = 0.74 + s.y * 0.66; if (s.y < -0.6 && Math.abs(s.x) < 0.5) k = 0.55; }
-      const m = hyp(dx, dy) || 1, v = c.top * lv.run * 0.98 * k * (1 - (lv.kid ? 0.3 : 0.2) * clamp((this.retT - 0.8) / 1.5, 0, 1)) /* legs get heavy */ * (c.slow > 0 ? 0.7 : 1) * (c.boost > 0 ? 1.1 : 1); this.push(c, dx / m * v, -dy / m * v, dt, 30); c.face = null; if (c.act !== 'move' && !['juke', 'spin'].includes(c.act)) this.act(c, 'move');
+      const m = hyp(dx, dy) || 1, v = c.top * lv.run * 0.98 * k * (1 - 0.2 * clamp((this.retT - 0.8) / 1.5, 0, 1)) /* legs get heavy */ * (c.slow > 0 ? 0.7 : 1) * (c.boost > 0 ? 1.1 : 1); this.push(c, dx / m * v, -dy / m * v, dt, 30); c.face = null; if (c.act !== 'move' && !['juke', 'spin'].includes(c.act)) this.act(c, 'move');
       for (const p of this.men) {
         if (p === c || p.down > 0) continue; this.act2(p, 'move'); p.face = null;
         if (p.side === 'D') { this.go(p, c.x + (p.id % 5 - 2) * 2.4, c.y - 5, p.top * 0.9, dt); continue; }
