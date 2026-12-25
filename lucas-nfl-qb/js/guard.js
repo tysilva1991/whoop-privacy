@@ -7,8 +7,8 @@
 
   Object.assign(QB.Game.prototype, {
     /* The other team has the ball: play it or watch it. */
-    defend() { if (!this.d.guard) this.drive(); else if (this.m.foePlan() === 'snap') this.stand(); else this.foeKick(); },
-    skipDrive() { this.clear(); if (this.m.s.step === 'foe') this.drive(true); else this.flow(); },
+    defend() { const skip = this.m.s.d.skip; if (!this.d.guard || skip) this.drive(skip); else if (this.m.foePlan() === 'snap') this.stand(); else this.foeKick(); },
+    skipDrive() { const s = this.m.s; if (s.step === 'foe') s.d.skip = true; /* until they give it up, even if the quarter ends first */ this.flow(); },
 
     /* ---- one snap ---- */
     stand() {
@@ -26,7 +26,7 @@
       if (P.over) return 1; const lv = P.lv, T = this.touch, lesson = this.lesson; let to = P.tempo, t = ''; const still = k => (this.stall < 6 ? k : to); this.v.teach = !!lesson; this.stall += real; /* hold time for a lesson, but not for ever */
       if (P.phase === 'pre') {
         const thumb = !!T.stick || Object.values(T.keys).some(Boolean); this.set += real;
-        if (!this.hiked && this.set > this.wait && (thumb || this.set > this.limit)) { this.hiked = true; S.play('hut'); this.after(0.28, () => { if (this.P === P) P.snap(); }); } else if (lesson && !this.hiked && !thumb) t = lesson === 1 ? 'You play defense now! Put your thumb down.' : 'Thumb down when you are ready.';
+        if (!this.hiked && this.set > this.wait && (thumb || this.set > this.limit)) { this.hiked = true; S.play('hut'); this.after(0.28, () => { if (this.P === P) P.snap(); }); } else if (lesson && !this.hiked && !thumb) t = lesson === 1 ? 'Defense time! Put your thumb down.' : 'Thumb down when you are ready.';
       } else if (P.phase === 'ret') { if (lesson) t = P.threat && P.pips > 0 ? 'Tap to dodge!' : 'You have the ball! Run!'; } else {
         if (P.pad.on) this.steered = true;
         if (!lesson) { if (lv.kid && !this.steered && P.t > 1.3) t = 'Slide your thumb to chase the ring.'; } else if (P.phase === 'air') {
@@ -44,7 +44,9 @@
         const e = smooth(b.t / b.T); o = { tx: lerp(X(q.x) * 0.6, clamp(X(b.x1) * 0.76, -12, 12), e), ty: Y(lerp(lerp(q.y, me.y, 0.5), b.y1, e)), scale: lerp(14.6, 17.5, e), pitch: 0.92, at: lerp(0.49, 0.55, e), f: 760 }; k = 6;
       } else if (P.phase === 'ret') { const c = P.carrier; o = { tx: clamp(X(c.x) * 0.78 - c.vx * 0.12, -14, 14), ty: Y(c.y) + 2, scale: P.over ? 21 : 16.5, pitch: P.over ? 0.72 : 0.88, at: 0.7, f: 740 }; } else {
         const c = P.carrier, far = Math.abs(me.y - c.y); o = { tx: clamp(X(lerp(c.x, me.x, 0.35)) * 0.8 - c.vx * 0.1, -14, 14), ty: Y(lerp(c.y, me.y, 0.4)), scale: P.over ? 21 : clamp((19 - far * 0.35) * tall, 13, 17.5), pitch: P.over ? 0.72 : 0.9, at: P.over ? 0.6 : 0.5, f: 740 }; if (P.over) k = 2.6;
-      } v.look(o, k);
+      }
+      if (!P.over && P.phase !== 'ret') { /* never lose sight of Lucas, or of where the pass comes down */ const half = Math.max(3, v.w / o.scale / 2 - 2.6), hold = x => { o.tx = clamp(o.tx, X(x) - half, X(x) + half); }; hold(me.x); if (P.phase === 'air') hold(b.x1); else if (P.phase === 'run') hold(P.carrier.x); }
+      v.look(o, k);
     },
 
     /* ---- what just happened, from the other side of the ball ---- */
@@ -77,7 +79,7 @@
           case 'bat': S.play('bat'); fx.sparks(e.x, e.y, e.z || 2, 8, P.swatted ? GO : '#ffffff', 6); S.swell(0.3, 1); if (P.swatted) buzz(20); break;
           case 'drop': S.play('bat'); break;
           case 'pick': S.play('catch'); S.play('perfect'); S.swell(0.9, 2.6); S.crowd(1.3); v.hype = 1.2; fx.ring(p.x, p.y, '#ffd84d', 4.2, 0.5); fx.sparks(p.x, p.y, 2, 16, '#ffd84d', 8); if (!P.over) shout(['GOT IT! RUN!'], p, { fill: '#ffd84d', size: 30 * v.u, d: 1.2 }); this.freeze(0.1); this.warp(0.6, 0.25); buzz([30, 30, 60]); break;
-          case 'loose': S.play('truck'); S.play('first'); shout(['FUMBLE!'], p, { fill: GO, size: 32 * v.u, d: 1.2 }); this.warp(0.5, 0.35); S.swell(0.7, 1.8); buzz([40, 40, 80]); break;
+          case 'loose': S.play('truck'); S.play('first'); shout(['BALL IS OUT!'], p, { fill: GO, size: 28 * v.u, d: 1.2 }); this.warp(0.5, 0.35); S.swell(0.7, 1.8); buzz([40, 40, 80]); break;
           case 'bounce': S.play('bounce'); fx.dust(e.x, e.y, 3, 'rgba(230,236,220,.4)', 1); break;
           case 'over': this.whistleGuard(P, e.result); break;
         }
@@ -96,7 +98,7 @@
       }[p.end];
       const [title, fill] = E || (p.kind === 'sack' ? [pick(mine ? W.mySack : W.sack), GO] : p.kind === 'inc' ? [r && r.why === 'bat' ? pick(mine ? W.swat : W.bat) : 'NO CATCH', GO] : p.gained ? [p.big ? 'BIG PLAY' : kid ? '' : 'FIRST DOWN', '#ffffff'] : p.y <= 0 && p.kind !== 'kneel' ? [pick(W.stuff), GO] : mine && r.sure ? [pick(W.hit), GO] : ['', '#ffffff']);
       const gain = kid ? (p.kind === 'inc' ? 'They missed the catch.' : p.y > 0 ? `They got ${yd}.` : p.y < 0 ? `They lost ${yd}!` : 'They got nothing!') : p.kind === 'inc' ? 'Incomplete' : p.y > 0 ? `Gain of ${n}` : p.y < 0 ? `Loss of ${n}` : 'No gain', us = s.step === 'play' ? (kid ? 'Now it is your turn!' : `Seattle ball at ${QB.Match.spotText(s.spot, m.foe.id)}`) : '';
-      let sub = !p.end ? gain : p.end === 'Punt' ? (kid ? 'They kick it away.' : p.text) : p.end === 'FG' || p.end === 'Missed FG' ? (kid ? QB.Match.plainPlay(p) : p.text) : p.end === 'TD' ? p.extra || (kid ? 'Your turn to answer!' : gain) : p.end === 'Interception' ? (who ? `${who} caught it!` : mine ? 'You caught it!' : '') : p.end === 'Safety' ? 'Tackled in their own end zone!' : p.end === 'Downs' ? (kid ? 'They ran out of tries.' : gain) : p.end === 'time' ? '' : gain, more = p.end && p.end !== 'time' ? us : '';
+      let sub = !p.end ? gain : p.end === 'Punt' ? (kid ? 'They kick it away.' : p.text) : p.end === 'FG' || p.end === 'Missed FG' ? (kid ? QB.Match.plainPlay(p) : p.text) : p.end === 'TD' ? p.extra || (kid ? 'They made it to the end zone.' : gain) : p.end === 'Interception' ? (who ? `${who} caught it!` : mine ? 'You caught it!' : '') : p.end === 'Safety' ? 'Tackled in their own end zone!' : p.end === 'Downs' ? (kid ? 'They ran out of tries.' : gain) : p.end === 'time' ? '' : gain, more = p.end && p.end !== 'time' ? us : '';
       if (p.kind === 'kneel') sub = kid ? 'They let the time run out.' : p.text; if (!sub) { sub = more; more = ''; }
       const good = p.tone === 'good' || fill === GO; this.after(r ? 0.32 : 0.05, () => { hud.set(m); if (title) v.fx.say(title, { sx: v.mx, sy: v.h * 0.2, size: (p.end ? 44 : 36) * Math.min(1.25, v.u), fill, still: true, d: p.end ? 1.9 : 1.15, lane: 2 }); say('note', sub, more); $('note').classList.add('low'); if (p.end === 'TD' || p.end === 'FG') { S.play('bad'); S.groan(0.5); } else if (p.end && p.end !== 'time') { S.play('first'); S.swell(0.6, 1.8); } else if (good) S.swell(0.35, 1.2); else if (p.big) S.groan(0.4); });
       v.hype = good ? 1 : 0.35; S.crowd(good ? 0.95 : 0.35);

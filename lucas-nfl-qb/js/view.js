@@ -116,18 +116,18 @@
     /* One ring, always on the ball: white, yellow when it is close, green when a tap gets him. You wear the green arrow. */
     guardAir(P) {
       if (P.over || !this.marks) return; const { ctx, cam } = this, u = this.u, me = P.me, c = P.holder, b = P.ball, kid = P.lv.kid, tell = kid || this.teach, r = P.ring;
-      if (r) this.closing(r.c, me, r.t, r.hot, tell); else if (P.phase === 'ret' && P.threat && me.dodge <= 0 && P.pips > 0) this.closing(me, P.threat.d, P.threat.t, P.threat.t < P.green, tell); else if (c && P.phase !== 'ret') { const g = cam.project(c.x, c.y, 1.5, A), k = g.s * (1.45 + this.beat * 0.12); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(g.x, g.y, k, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }
+      if (r) this.closing(r.c, null, r.t, r.hot, tell); else if (P.phase === 'ret' && P.threat && me.dodge <= 0 && P.pips > 0) this.closing(me, P.threat.d, P.threat.t, P.threat.t < P.green, tell); else if (c && P.phase !== 'ret') { const g = cam.project(c.x, c.y, 1.5, A), k = g.s * (1.45 + this.beat * 0.12); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(g.x, g.y, k, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }
       this.nib(me, GO, 10); if (kid || P.since < 1 || P.phase === 'pre') { const g = this.crown(me); QB.letters.draw(ctx, 'YOU', clamp(g.x, 30 * u, this.w - 30 * u), g.y - 34 * u, 17 * u, { align: 'center', middle: true, fill: '#ffffff', stroke: INK, line: 5 * u }); }
       if (P.phase === 'air' && P.prime && tell) { const g = cam.project(b.x1, b.y1, 1.5, A); this.shoutTap(g.x, g.y - g.s * 2.4, P.gold ? '#ffd84d' : GO); }
     }
     /* a small arrowhead bobbing over somebody's helmet */
     nib(p, col, size = 7.5) { const { ctx, u } = this, g = this.crown(p), r = size * u, y = g.y - 6 * u - (this.fx.calm ? 0 : Math.abs(Math.sin(this.t * 5)) * 3 * u); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(g.x, y); ctx.lineTo(g.x + r, y - r * 1.25); ctx.lineTo(g.x - r, y - r * 1.25); ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.fillStyle = col; ctx.fill(); }
     shoutTap(x, y, col = GO) { const u = this.u; QB.letters.draw(this.ctx, 'TAP!', clamp(x, 50 * u, this.w - 50 * u), Math.max(y, 118 * u), (25 + this.beat * 4) * u, { align: 'center', middle: true, fill: col, stroke: INK, line: 6 * u }); }
-    /* The closing ring: tap as it reaches c. d is whoever is coming, t the time left. */
+    /* The closing ring: tap as it reaches c. d is whoever is coming (null when that is you), t the time left. */
     closing(c, d, t0, near, tell) {
       const { ctx, cam } = this, u = this.u, g = cam.project(c.x, c.y, 1.5, A), base = g.s * 1.45, t = clamp(t0, 0, 0.75), r = base + t * 118 * u, col = near ? GO : t0 < 0.45 ? WARN : '#ffffff';
       ctx.strokeStyle = INK; ctx.lineWidth = 6.5; ctx.globalAlpha = clamp((0.78 - t0) * 4, 0, 1) * 0.8; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = near ? 4.4 : 3; ctx.stroke();
-      const e = cam.project(d.x, d.y, 1.5, B), a = Math.atan2(e.y - g.y, e.x - g.x); ctx.fillStyle = near ? GO : HOT; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(a) * (r - 9), g.y + Math.sin(a) * (r - 9)); ctx.lineTo(g.x + Math.cos(a + 0.2) * (r + 7), g.y + Math.sin(a + 0.2) * (r + 7)); ctx.lineTo(g.x + Math.cos(a - 0.2) * (r + 7), g.y + Math.sin(a - 0.2) * (r + 7)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      if (d) { const e = cam.project(d.x, d.y, 1.5, B), a = Math.atan2(e.y - g.y, e.x - g.x); ctx.fillStyle = near ? GO : HOT; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(a) * (r - 9), g.y + Math.sin(a) * (r - 9)); ctx.lineTo(g.x + Math.cos(a + 0.2) * (r + 7), g.y + Math.sin(a + 0.2) * (r + 7)); ctx.lineTo(g.x + Math.cos(a - 0.2) * (r + 7), g.y + Math.sin(a - 0.2) * (r + 7)); ctx.closePath(); ctx.fill(); } ctx.globalAlpha = 1;
       if (near && tell) this.shoutTap(g.x, g.y - base - 40 * u);
     }
     /* a slow pulse for things that ask to be tapped */

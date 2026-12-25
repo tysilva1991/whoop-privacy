@@ -293,7 +293,7 @@
     /* Kneel, field goal, punt, or an ordinary snap? Decided once for each snap. */
     foePlan() {
       const s = this.s, d = s.d; if (d.plan) return d.plan; const need = s.us - s.them, kick = 100 - d.spot + 17, last = !s.ot && s.clock < 9 && (s.q === 2 || s.q === 4), go = Math.max(1, d.first - d.spot);
-      const fg = kick <= 55 && ((d.down === 4 && !(need > 3 && (this.late || s.ot))) || (last && (s.q === 2 || (need >= 0 && need <= 3))) || (s.ot && s.otDone === 1 && need >= 0 && need < 3));
+      const fg = kick <= 55 && ((d.down === 4 && !(need > 3 && (this.late || s.ot))) || (last && (s.q === 2 || (need >= 0 && need <= 3))) || (s.ot && s.otDone === 1 && need >= 0 && need < 3 && d.down > 2)); /* with the game on the line they try for something better twice, and the defense gets its chance */
       return d.plan = !s.ot && s.q === 4 && need < 0 && s.clock <= (4 - d.down) * 9 ? 'kneel' : fg ? 'fg' : d.down === 4 && !(s.ot || (this.late && s.q === 4 && need > 0) || (go <= 2 && d.spot > 52 && this.rng.chance(0.4))) ? 'punt' : 'snap';
     }
     get foeHurry() { const s = this.s; return !s.ot && this.late && (s.us >= s.them || s.q === 2); }
