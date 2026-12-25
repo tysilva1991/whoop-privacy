@@ -49,7 +49,9 @@
       const s = m.s, foe = m.foe; $('pts-us').textContent = s.us; $('pts-them').textContent = s.them; $('who-them').textContent = foe.id; $('hud-them').style.setProperty('--c', QB.shade(foe.look.jersey, -0.25)); $('hud-us').style.setProperty('--c', '#143a6b');
       $('hud-us').classList.toggle('has', s.poss === 'us'); $('hud-them').classList.toggle('has', s.poss !== 'us'); $('hud-q').textContent = m.quarterText(); $('hud-clock').textContent = s.ot ? 'Tied' : m.clockText(); $('hud-clock').parentElement.classList.toggle('late', !s.ot && s.clock <= 20);
       if (s.ot) $('hud-clock').textContent = s.us === s.them ? 'Tied' : s.us > s.them ? 'Lead' : 'Trail';
-      const ours = s.poss === 'us'; const kid = m.lv.kid; $('hud-down').textContent = s.step === 'try' ? (kid ? 'Kick for 1 more point' : 'After the touchdown') : ours ? (kid ? m.tryText : m.downText()) : `${foe.city.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())} ball`; $('hud-spot').textContent = s.step === 'try' ? '' : ours ? (kid ? m.goText : QB.Match.spotText(m.los(), foe.id)) : '';
+      const ours = s.poss === 'us'; const kid = m.lv.kid; const d = this.guard && s.step === 'foe' && s.d, go = d ? Math.max(1, d.first - d.spot) : 0;
+      $('hud-down').textContent = s.step === 'try' ? (kid ? 'Kick for 1 more point' : 'After the touchdown') : ours ? (kid ? m.tryText : m.downText()) : d ? (kid ? `Their try ${Math.min(4, d.down)} of 4` : `${foe.id}: ${['', '1st', '2nd', '3rd', '4th'][Math.min(4, d.down)]} & ${d.first >= 100 ? 'goal' : go}`) : `${foe.city.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())} ball`;
+      $('hud-spot').textContent = s.step === 'try' ? '' : ours ? (kid ? m.goText : QB.Match.spotText(m.los(), foe.id)) : d ? (kid ? `${go} ${go === 1 ? 'yard' : 'yards'} to ${d.first >= 100 ? 'score' : 'go'}` : QB.Match.foeSpot(d.spot, foe.id)) : '';
       this.heat(s.heat);
     },
     clock(m, extra) { const s = m.s; if (s.ot) return; const c = Math.max(0, Math.ceil(s.clock - extra)); $('hud-clock').textContent = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; $('hud-clock').parentElement.classList.toggle('late', c <= 20); },
@@ -75,10 +77,15 @@
       addEventListener('keydown', e => { if (e.target.closest && e.target.closest('button,input,select,#screen') && e.key !== 'Escape') { if (e.key !== ' ' && !e.key.startsWith('Arrow')) return; if (e.target.closest('button,input,select')) return; } this.key(e, true); });
       addEventListener('keyup', e => this.key(e, false)); addEventListener('blur', () => { this.keys = {}; this.drop(); });
     }
-    drop() { this.stick = this.aim = null; this.g.aimEnd(true); }
+    drop() { this.stick = this.aim = this.held = null; this.g.aimEnd(true); }
+    /* a thumb that never left the glass goes on steering in the next snap */
+    keep() { const h = this.held; if (h && !this.stick) this.stick = { id: h.id, x0: h.x, y0: h.y, x: h.x, y: h.y, t: 0, run: true, used: true }; }
+    /* somebody else is under the thumb now: start from where it rests */
+    recenter() { const s = this.stick; if (s) { s.x0 = s.x; s.y0 = s.y; s.used = false; s.run = true; } }
     zone(x, y) { const w = innerWidth, h = innerHeight, left = this.side === 'left' ? x < w * 0.46 : x > w * 0.54; return left && y > h * 0.66; }
     down(id, x, y) {
-      const g = this.g, t = performance.now(); if (g.tapAny && g.tapAny(x, y)) return; const P = g.P; if (!P) return;
+      const g = this.g, t = performance.now(); this.held = { id, x, y }; if (g.tapAny && g.tapAny(x, y)) return; const P = g.P; if (!P) return;
+      if (P.turned) { const now = !!this.stick || P.ripe; if (now) P.tap(); if (!this.stick) this.stick = { id, x0: x, y0: y, x, y, t, run: true, used: now }; return; } /* defense: one thumb does it all, and a tap at the right moment counts as soon as it lands */
       const run = P.phase === 'run' || P.phase === 'ret' || P.phase === 'air' || (P.phase === 'live' && P.call.run);
       if (P.phase === 'air' && !P.over) { P.tap(); if (!this.stick) this.stick = { id, x0: x, y0: y, x, y, t, used: true }; return; }
       if (run) { if (this.stick) { P.tap(); return; } this.stick = { id, x0: x, y0: y, x, y, t, run: true }; return; }
@@ -86,12 +93,13 @@
       if (!this.aim) this.aim = { id, x0: x, y0: y, x, y, t, live: false };
     }
     move(id, x, y) {
-      const s = this.stick, a = this.aim;
+      const s = this.stick, a = this.aim; if (this.held && this.held.id === id) { this.held.x = x; this.held.y = y; }
       if (s && s.id === id) { s.x = x; s.y = y; if (!s.used && Math.hypot(x - s.x0, y - s.y0) > 11) s.used = true; const R = 54, d = Math.hypot(x - s.x0, y - s.y0); if (d > R * 1.5) { s.x0 = x - (x - s.x0) / d * R * 1.5; s.y0 = y - (y - s.y0) / d * R * 1.5; } } else if (a && a.id === id) { a.x = x; a.y = y; if (!a.live && Math.hypot(x - a.x0, y - a.y0) > 12) { a.live = true; this.g.aimStart(); } }
     }
     up(id, lost) {
-      const s = this.stick, a = this.aim, t = performance.now(), P = this.g.P;
-      if (s && s.id === id) { this.stick = null; const dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy); if (P && !lost && t - s.t < 260 && (d < 12 || t - s.t < 170) && !(s.used && d < 12)) { if (d >= 12) { P.stick.on = true; P.stick.x = clamp(dx / 40, -1, 1); P.stick.y = clamp(-dy / 40, -1, 1); } this.g.tapField(s.x, s.y, true); } }
+      const s = this.stick, a = this.aim, t = performance.now(), P = this.g.P; if (this.held && this.held.id === id) this.held = null;
+      if (s && s.id === id && P && P.turned && P.lv.kid && P.prime && !lost) { this.stick = null; P.tap(); return; } /* Easy mode: letting go at the right moment counts too */
+      if (s && s.id === id) { this.stick = null; const dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy); if (P && !lost && t - s.t < 260 && (d < 12 || t - s.t < 170) && !(s.used && d < 12)) { if (d >= 12) { const o = P.pad || P.stick; o.on = true; o.x = clamp(dx / 40, -1, 1); o.y = clamp(-dy / 40, -1, 1); } this.g.tapField(s.x, s.y, true); } }
       if (a && a.id === id) { this.aim = null; const tap = !lost && (!a.live || (t - a.t < 240 && Math.hypot(a.x - a.x0, a.y - a.y0) < 30)); /* a quick tap often slides a little */ if (a.live) this.g.aimEnd(lost || tap); if (tap) this.g.tapField(a.x0, a.y0); }
     }
     key(e, on) {
@@ -101,8 +109,8 @@
     }
     /* put the current stick on the play */
     feed(P) {
-      const s = this.stick, k = this.keys, kx = (k.r ? 1 : 0) - (k.l ? 1 : 0), ky = (k.u ? 1 : 0) - (k.d ? 1 : 0);
-      if (s && (s.used || !s.run)) { let x = (s.x - s.x0) / 54, y = -(s.y - s.y0) / 54; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } P.stick.x = x; P.stick.y = y; P.stick.on = m > 0.1; } else if (kx || ky) { const m = Math.hypot(kx, ky); P.stick.x = kx / m; P.stick.y = ky / m; P.stick.on = true; } else { P.stick.x = P.stick.y = 0; P.stick.on = false; }
+      const o = P.pad || P.stick, s = this.stick, k = this.keys, kx = (k.r ? 1 : 0) - (k.l ? 1 : 0), ky = (k.u ? 1 : 0) - (k.d ? 1 : 0);
+      if (s && (s.used || !s.run)) { let x = (s.x - s.x0) / 54, y = -(s.y - s.y0) / 54; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } o.x = x; o.y = y; o.on = m > 0.1; } else if (kx || ky) { const m = Math.hypot(kx, ky); o.x = kx / m; o.y = ky / m; o.on = true; } else { o.x = o.y = 0; o.on = false; }
     }
   }
 

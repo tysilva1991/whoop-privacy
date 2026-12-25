@@ -51,9 +51,9 @@
     dress(play, us, them, me, badge) {
       this.play = play; this.men = play.men; this.trail.length = 0;
       for (const p of play.men) {
-        p.body = QB.players.makeBody(p.seed); const ours = p.side === 'O'; p.look = ours ? us : them;
+        p.body = QB.players.makeBody(p.seed); const ours = p.side === (play.turned ? 'D' : 'O'); p.look = ours ? us : them;
         if (!p.skin) p.skin = QB.SKIN[(p.num * 7 + p.id) % QB.SKIN.length]; p.size = 1.14; p.badge = ours ? badge : null;
-        if (p.role === 'QB') this.asMe(p, me); else { p.sleeve = p.num % 3 === 0; p.hair = p.num % 4; p.fierce = !ours; }
+        if (play.turned ? p === play.lucas : p.role === 'QB') this.asMe(p, me); else { p.sleeve = p.num % 3 === 0; p.hair = p.num % 4; p.fierce = !ours; }
         for (let i = 0; i < 30; i++) QB.players.animate(p, 1 / 30);
       }
     }
@@ -61,31 +61,34 @@
     /* a posed figure for title, sideline and celebration shots */
     figure(o) { const p = Object.assign({ x: 0, y: 0, z: 0, vx: 0, vy: 0, h: Math.PI, act: 'idle', actT: 0, actD: 1, actS: 1, num: 7, skin: QB.SKIN[2], bulk: 1, size: 1, ball: null, arm: 1 }, o); p.body = QB.players.makeBody(o.seed || p.num); for (let i = 0; i < 30; i++) QB.players.animate(p, 1 / 30); return p; }
 
+    /* On defense the play has its own yards, half a turn from the stadium's, so the rivals come down the screen: this is the same camera seen from in there. */
+    spun() { const c = this.cam, o = this.other || (this.other = new QB.Camera()); for (const k of ['z', 'pitch', 'f', 'w', 'h', 'cx', 'cy', 'ox', 'oy']) o[k] = c[k]; o.x = -c.x; o.y = 100 - c.y; o.yaw = c.yaw + Math.PI; return o.ready(); }
+
     /* ---- one frame. dt is game time (slowed while aiming), real is wall time ---- */
     draw(dt, real) {
-      const { ctx, cam, stadium: st, play: P } = this, T = st.T; this.t += real; this.glide(real);
+      const { ctx, cam: base, stadium: st, play: P } = this, T = st.T, turned = !!(P && P.turned); this.t += real; this.glide(real); if (turned !== !!this.turned) { this.turned = turned; this.fx.turn(); } let cam = base;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.globalAlpha = 1;
       st.update(real, this.hype); ctx.fillStyle = '#0b1a2a'; ctx.fillRect(0, 0, this.w, this.h);
       st.drawSky(ctx, cam); st.drawStands(ctx, cam);
-      const two = this.fieldMarks || {}; st.drawField(ctx, cam, two);
+      const two = this.fieldMarks || {}; st.drawField(ctx, cam, two); if (turned) cam = this.cam = this.spun();
       if (P) this.turfMarks(P); if (this.extra && this.extra.turf) this.extra.turf(ctx, cam, this);
       const sh = `rgba(4,16,31,${T.shadow})`;
       for (const p of this.men) { QB.players.animate(p, dt); if (cam.depth(p.x, p.y) > 2) QB.players.shadow(ctx, cam, p, sh); }
       if (P) this.ballShadow(P, sh);
-      st.drawPosts(ctx, cam); st.drawPylons(ctx, cam); if (two.los !== undefined && two.los !== null && !two.plain) st.drawChains(ctx, cam, two.los, two.first);
-      const order = this.men.filter(p => cam.depth(p.x, p.y) > 2).sort((a, b) => b.y - a.y);
+      st.drawPosts(ctx, base); st.drawPylons(ctx, base); if (two.los !== undefined && two.los !== null && !two.plain) st.drawChains(ctx, base, two.los, two.first);
+      const order = this.men.filter(p => cam.depth(p.x, p.y) > 2).sort(turned ? (a, b) => a.y - b.y : (a, b) => b.y - a.y);
       for (const p of order) QB.players.draw(ctx, cam, p);
       if (P) this.ball(P); if (this.extra && this.extra.over) this.extra.over(ctx, cam, this);
-      this.fx.drawWorld(ctx, cam); st.drawLight(ctx, cam); this.fx.weather(ctx, cam, T, real, this.t);
+      this.fx.drawWorld(ctx, cam); st.drawLight(ctx, base); this.fx.weather(ctx, base, T, real, this.t);
       if (P && this.marks) this.airMarks(P);
       if (this.dim > 0.01) { ctx.fillStyle = `rgba(4,14,28,${this.dim})`; ctx.fillRect(0, 0, this.w, this.h); }
       if (this.extra && this.extra.top) this.extra.top(ctx, cam, this);
-      this.fx.drawScreen(ctx, cam);
+      this.fx.drawScreen(ctx, cam); this.cam = base;
     }
 
     /* ---- marks painted on the grass ---- */
     turfMarks(P) {
-      const { ctx, cam } = this;
+      const { ctx, cam } = this; if (P.turned) { this.guardTurf(P); return; }
       if (P.phase === 'pre' && this.routes > 0.01) this.drawRoutes(P, this.routes);
       if (P.over || !this.marks) return;
       /* rings under Lucas's targets, or under whoever has the ball */
@@ -94,12 +97,38 @@
       const c = P.phase === 'run' ? P.carrier : P.phase === 'live' ? P.qb : null;
       if (c && c.side === 'O') {
         this.disc(c.x, c.y, 1.05, GO, 0.85);
-        const g = cam.project(c.x, c.y, 0, A), n = P.maxPips, w = 7 * this.u, x0 = g.x - (n - 1) * w * 0.9, y = g.y + g.s * 1.05 + 5; if (P.phase === 'run' || P.pips < n) for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(x0 + i * w * 1.8, y, w * 0.52, 0, TAU); ctx.fillStyle = i < P.pips ? GO : 'rgba(7,19,37,.55)'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke(); }
+        if (P.phase === 'run' || P.pips < P.maxPips) this.pips(c, P);
       }
       if (P.phase === 'air') {
         const b = P.ball, left = b.T - b.t, col = left < 0.2 ? GO : left < 0.42 ? WARN : '#ffffff'; this.disc(b.x1, b.y1, 0.7, col, 0.9);
         if (left < 1) this.disc(b.x1, b.y1, 0.8 + left * 4.2, col, 0.95, 3);
       }
+    }
+    /* Defense: a soft green spot under you, a dotted line where their quarterback looks, and a circle where the pass comes down. */
+    guardTurf(P) {
+      if (P.over || !this.marks) return; const { ctx, cam } = this, me = P.me, b = P.ball, lv = P.lv, spot = (x, y, r, col, a) => { if (cam.depth(x, y) < 2) return; const q = cam.project(x, y, 0, A); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(q.x, q.y, r * q.s, r * q.s * cam.sp, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; };
+      if (P.zoom) for (let i = 5; i > 0; i--) spot(me.trail[i * 4 - 4], me.trail[i * 4 - 3], 0.95 - i * 0.1, GO, 0.34 - i * 0.05); spot(me.x, me.y, 1.15, GO, 0.5); if (P.phase === 'ret') this.pips(me, P);
+      const e = P.eye; if (e && P.phase === 'live') { const q = P.qb, far = Math.hypot(e.x - q.x, e.y - q.y), k = lv.kid ? 1 : Math.min(1, 9 / far), at = (u, o) => cam.project(lerp(q.x, e.x, u), lerp(q.y, e.y, u), 0, o), n = Math.max(3, Math.round(far * k / 1.7)), shift = this.fx.calm ? 0.5 : (this.t * 2.2) % 1; for (let i = 0; i < n; i++) { const u = (i + shift + 0.6) / n * k, p = at(u, A), r = Math.max(2.4, p.s * 0.21); ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(p.x, p.y, r + 2, r * 0.8 + 2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = WARN; ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.8, 0, 0, TAU); ctx.fill(); } if (lv.kid) { this.disc(e.x, e.y, 1.35, INK, 0.8, 5); this.disc(e.x, e.y, 1.35, WARN, 1, 2.8); } }
+      if (P.phase === 'air') { const left = b.T - b.t, near = P.near && !P.tapped, col = near && P.gold ? '#ffd84d' : near && left < 0.2 + lv.green ? GO : '#ffffff', r = Math.max(1.3, lv.reach); spot(b.x1, b.y1, r, col, 0.32); this.disc(b.x1, b.y1, r, INK, 0.7, 5.5); this.disc(b.x1, b.y1, r, col, 1, 3); if (left < 1.4) this.disc(b.x1, b.y1, r + left * 3.6, col, 0.95, 3); }
+    }
+    /* dodges left, as dots under whoever is running */
+    pips(c, P) { const { ctx, cam } = this, g = cam.project(c.x, c.y, 0, A), n = P.maxPips, w = 7 * this.u, x0 = g.x - (n - 1) * w * 0.9, y = g.y + g.s * 1.05 + 5; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(x0 + i * w * 1.8, y, w * 0.52, 0, TAU); ctx.fillStyle = i < P.pips ? GO : 'rgba(7,19,37,.55)'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke(); } }
+    /* One ring, always on the ball: white, yellow when it is close, green when a tap gets him. You wear the green arrow. */
+    guardAir(P) {
+      if (P.over || !this.marks) return; const { ctx, cam } = this, u = this.u, me = P.me, c = P.holder, b = P.ball, kid = P.lv.kid, tell = kid || this.teach, r = P.ring;
+      if (r) this.closing(r.c, me, r.t, r.hot, tell); else if (P.phase === 'ret' && P.threat && me.dodge <= 0 && P.pips > 0) this.closing(me, P.threat.d, P.threat.t, P.threat.t < P.green, tell); else if (c && P.phase !== 'ret') { const g = cam.project(c.x, c.y, 1.5, A), k = g.s * (1.45 + this.beat * 0.12); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(g.x, g.y, k, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }
+      this.nib(me, GO, 10); if (kid || P.since < 1 || P.phase === 'pre') { const g = this.crown(me); QB.letters.draw(ctx, 'YOU', clamp(g.x, 30 * u, this.w - 30 * u), g.y - 34 * u, 17 * u, { align: 'center', middle: true, fill: '#ffffff', stroke: INK, line: 5 * u }); }
+      if (P.phase === 'air' && P.prime && tell) { const g = cam.project(b.x1, b.y1, 1.5, A); this.shoutTap(g.x, g.y - g.s * 2.4, P.gold ? '#ffd84d' : GO); }
+    }
+    /* a small arrowhead bobbing over somebody's helmet */
+    nib(p, col, size = 7.5) { const { ctx, u } = this, g = this.crown(p), r = size * u, y = g.y - 6 * u - (this.fx.calm ? 0 : Math.abs(Math.sin(this.t * 5)) * 3 * u); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(g.x, y); ctx.lineTo(g.x + r, y - r * 1.25); ctx.lineTo(g.x - r, y - r * 1.25); ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.fillStyle = col; ctx.fill(); }
+    shoutTap(x, y, col = GO) { const u = this.u; QB.letters.draw(this.ctx, 'TAP!', clamp(x, 50 * u, this.w - 50 * u), Math.max(y, 118 * u), (25 + this.beat * 4) * u, { align: 'center', middle: true, fill: col, stroke: INK, line: 6 * u }); }
+    /* The closing ring: tap as it reaches c. d is whoever is coming, t the time left. */
+    closing(c, d, t0, near, tell) {
+      const { ctx, cam } = this, u = this.u, g = cam.project(c.x, c.y, 1.5, A), base = g.s * 1.45, t = clamp(t0, 0, 0.75), r = base + t * 118 * u, col = near ? GO : t0 < 0.45 ? WARN : '#ffffff';
+      ctx.strokeStyle = INK; ctx.lineWidth = 6.5; ctx.globalAlpha = clamp((0.78 - t0) * 4, 0, 1) * 0.8; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = near ? 4.4 : 3; ctx.stroke();
+      const e = cam.project(d.x, d.y, 1.5, B), a = Math.atan2(e.y - g.y, e.x - g.x); ctx.fillStyle = near ? GO : HOT; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(a) * (r - 9), g.y + Math.sin(a) * (r - 9)); ctx.lineTo(g.x + Math.cos(a + 0.2) * (r + 7), g.y + Math.sin(a + 0.2) * (r + 7)); ctx.lineTo(g.x + Math.cos(a - 0.2) * (r + 7), g.y + Math.sin(a - 0.2) * (r + 7)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      if (near && tell) this.shoutTap(g.x, g.y - base - 40 * u);
     }
     /* a slow pulse for things that ask to be tapped */
     get beat() { return this.fx.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.t * 6.5); }
@@ -149,7 +178,7 @@
 
     /* ---- marks that float above everything ---- */
     airMarks(P) {
-      const { ctx, cam } = this, u = this.u;
+      const { ctx, cam } = this, u = this.u; if (P.turned) { this.guardAir(P); return; }
       const showing = P.phase === 'live' && !P.call.run && !P.over, pre = P.phase === 'pre' && this.routes > 0.4;
       if (this.aim && this.aim.plan) { this.drawLanding(P); if (!this.aim.cancel) this.drawArc(P); }
       if (showing || pre) for (const k in P.elig) {
@@ -160,15 +189,10 @@
       if (pre && this.warn) for (const d of P.men) if (d.blitz) { const g = this.crown(d), s = 11 * u + Math.sin(this.t * 9) * 1.5; ctx.fillStyle = INK; ctx.beginPath(); g.y -= s; ctx.moveTo(g.x, g.y - s * 1.5); ctx.lineTo(g.x + s * 1.2, g.y + s * 0.6); ctx.lineTo(g.x - s * 1.2, g.y + s * 0.6); ctx.fill(); ctx.fillStyle = HOT; ctx.beginPath(); ctx.moveTo(g.x, g.y - s * 1.12); ctx.lineTo(g.x + s * 0.86, g.y + s * 0.4); ctx.lineTo(g.x - s * 0.86, g.y + s * 0.4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(g.x - 1.3, g.y - s * 0.52, 2.6, s * 0.5); ctx.fillRect(g.x - 1.3, g.y + s * 0.08, 2.6, 2.6); }
       if (P.phase === 'air' && P.target && !P.over) { const p = P.target, g = this.crown(p), r = 11 * u; this.badge(g.x, g.y - r - 5, r, p.letter, p.color, 1, true, true); }
       /* a pointer over whoever is carrying the ball */
-      if (P.phase === 'run' && !P.over && P.carrier && P.carrier.side === 'O') { const g = this.crown(P.carrier), r = 7.5 * u, y = g.y - 6 * u - (this.fx.calm ? 0 : Math.abs(Math.sin(this.t * 5)) * 3 * u); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(g.x, y); ctx.lineTo(g.x + r, y - r * 1.25); ctx.lineTo(g.x - r, y - r * 1.25); ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.fillStyle = GO; ctx.fill(); }
+      if (P.phase === 'run' && !P.over && P.carrier && P.carrier.side === 'O') this.nib(P.carrier, GO);
       /* the closing ring: tap as it reaches the runner */
       const th = P.threat, c = P.phase === 'run' ? P.carrier : P.qb;
-      if (th && !P.over && c.dodge <= 0 && P.pips > 0) {
-        const g = cam.project(c.x, c.y, 1.5, A), base = g.s * 1.45, t = clamp(th.t, 0, 0.75), r = base + t * 118 * u, near = th.t < 0.24 + (P.lv.window || 0) * 0.6, col = near ? GO : th.t < 0.45 ? WARN : '#ffffff';
-        ctx.strokeStyle = INK; ctx.lineWidth = 6.5; ctx.globalAlpha = clamp((0.78 - th.t) * 4, 0, 1) * 0.8; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = near ? 4.4 : 3; ctx.stroke();
-        const d = cam.project(th.d.x, th.d.y, 1.5, B), a = Math.atan2(d.y - g.y, d.x - g.x); ctx.fillStyle = near ? GO : HOT; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(a) * (r - 9), g.y + Math.sin(a) * (r - 9)); ctx.lineTo(g.x + Math.cos(a + 0.2) * (r + 7), g.y + Math.sin(a + 0.2) * (r + 7)); ctx.lineTo(g.x + Math.cos(a - 0.2) * (r + 7), g.y + Math.sin(a - 0.2) * (r + 7)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-        if (near && P.lv.kid) QB.letters.draw(ctx, 'TAP!', clamp(g.x, 50 * u, this.w - 50 * u), g.y - base - 40 * u, (25 + this.beat * 4) * u, { align: 'center', middle: true, fill: GO, stroke: INK, line: 6 * u });
-      }
+      if (th && !P.over && c.dodge <= 0 && P.pips > 0) this.closing(c, th.d, th.t, th.t < 0.24 + (P.lv.window || 0) * 0.6, P.lv.kid);
     }
 
     badge(x, y, r, letter, col, open, big, plain) {

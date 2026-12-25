@@ -11,7 +11,7 @@
     constructor(o) {
       this.o = o; this.rng = o.rng || new Rng();
       this.los = o.los; this.first = o.first; this.call = o.call; this.flip = o.flip ? -1 : 1;
-      this.lv = QB.tune(o.level || 'pro', o.form);
+      this.lv = o.lv || QB.tune(o.level || 'pro', o.form);
       this.sk = Object.assign({ arm: 0, touch: 0, wheels: 0, vision: 0, line: 0, hands: 0, defense: 0 }, o.skill);
       this.foe = Object.assign({ rush: 4, back: 4, cover: 4, blitz: 0.2, zone: 0.4 }, o.foe);
       this.wet = o.wet || 0;
@@ -53,13 +53,13 @@
     /* ---------------- before the snap ---------------- */
     lineUp() {
       const L = this.los, F = this.flip, r = this.rng, c = this.call, form = QB.FORMS[c.form], run = c.run, sk = this.sk;
-      const lvl = this.lv, foe = this.foe;
+      const lvl = this.lv, foe = this.foe, cast = this.o.cast || QB.MATES; /* cast: other people on offense, see defense.js */
       this.under = !!form.under;
-      this.qb = this.man({ side: 'O', role: 'QB', slot: 'Q', x: 0, y: L - (this.under ? 1.75 : 5.2), spd: 7.4 + sk.wheels * 0.22, acc: 22, act: this.under ? 'set2' : 'gun', mode: 'qb', num: this.o.num || 7, name: 'Lucas', arm: this.o.lefty ? -1 : 1, bulk: 1.02 });
-      this.line = [-2.3, 0, 2.3].map((x, i) => this.man(Object.assign({ side: 'O', role: 'OL', slot: 'L' + i, x, y: L - (i === 1 ? 0.75 : 1.05), spd: 6.2, acc: 13, bulk: 1.32, act: i === 1 ? 'hike' : 'set3', mode: 'line' }, QB.LINE[i])));
+      this.qb = this.man({ side: 'O', role: 'QB', slot: 'Q', x: 0, y: L - (this.under ? 1.75 : 5.2), spd: 7.4 + sk.wheels * 0.22, acc: 22, act: this.under ? 'set2' : 'gun', mode: 'qb', num: this.o.num === undefined ? 7 : this.o.num, name: 'Lucas', arm: this.o.lefty ? -1 : 1, bulk: 1.02 });
+      this.line = [-2.3, 0, 2.3].map((x, i) => this.man(Object.assign({ side: 'O', role: 'OL', slot: 'L' + i, x, y: L - (i === 1 ? 0.75 : 1.05), spd: 6.2, acc: 13, bulk: 1.32, act: i === 1 ? 'hike' : 'set3', mode: 'line' }, (this.o.front || QB.LINE)[i])));
       this.elig = {};
       for (const k of ['X', 'Z', 'Y', 'B']) {
-        const m = QB.MATES[k], pos = form[k];
+        const m = cast[k], pos = form[k];
         let x = pos[0] * F;
         const y = L + pos[1];
         if (run && run.who === k && k === 'X') x = -7.6 * F;
@@ -316,7 +316,7 @@
         this.act2(o, 'block'); this.act2(d, 'block');
       }
       /* free rushers hunt */
-      for (const d of this.men) if (d.side === 'D' && d.mode === 'rush' && !d.pair && d.down <= 0 && this.phase !== 'run') {
+      for (const d of this.men) if (d.side === 'D' && d.mode === 'rush' && !d.pair && d.down <= 0 && this.phase !== 'run' && !d.hand) {
         d.face = null; this.act2(d, d.lunge ? 'lunge' : 'move');
         if (d.lunge) continue;
         if (d.fresh !== undefined && d.fresh < 0.18) { d.fresh += dt; this.push(d, 0, -1.5, dt); continue; }
@@ -389,7 +389,7 @@
     cover(dt) {
       const L = this.los, q = this.qb;
       for (const d of this.back) {
-        if (d.mode === 'rush' || d.down > 0 || d.pair || d.lunge) continue;
+        if (d.mode === 'rush' || d.down > 0 || d.pair || d.lunge || d.hand) continue;
         this.act2(d, 'move');
         if (d.mode === 'man' && d.mark) {
           const r = d.mark, i = clamp(Math.round(d.lag / BEAT), 0, TRAIL - 1) * 4, q2 = r.trail;
@@ -553,7 +553,7 @@
       const others = Object.values(this.elig).filter(p => p !== this.target);
       if (others.length) { const keep = this.elig; const sub = {}; for (const k in keep) if (keep[k] !== this.target) sub[k] = keep[k]; this.elig = sub; this.routes(dt); this.elig = keep; }
       for (const d of this.back) {
-        if (d.down > 0 || d.pair) continue;
+        if (d.down > 0 || d.pair || d.hand) continue;
         this.act2(d, 'move');
         if (d.react > 0) { d.react -= dt; if (d.mode !== 'rush') { const keep = this.back; this.back = [d]; this.cover(dt); this.back = keep; } continue; }
         d.face = null;
@@ -705,7 +705,7 @@
       const c = this.carrier || this.runner; if (!c) return;
       for (const d of this.men) {
         if (d.side !== 'D' || d.down > 0 || d.pair) continue;
-        if (d.lunge) continue;
+        if (d.lunge || d.hand) continue;
         d.face = null; this.act2(d, 'move');
         if (d.react > 0) { d.react -= dt; if (this.phase !== 'run' || this.t < 0.7) { this.go(d, d.x + (c.x - d.x) * 0.1, d.y, 2.5, dt); d.face = Math.atan2(c.x - d.x, c.y - d.y); } else this.push(d, d.vx * 0.9, d.vy * 0.9, dt); continue; }
         if (d.fresh !== undefined && d.fresh < 0.2) { d.fresh += dt; this.push(d, 0, 0, dt); continue; }
@@ -742,12 +742,12 @@
     contact(dt) {
       const c = this.phase === 'run' ? this.carrier : this.phase === 'live' && this.ball.state !== 'snap' && !this.call.run ? this.qb : null;
       if (this.phase === 'live' && this.call.run && this.runner) { /* blown up in the backfield */
-        for (const d of this.men) if (d.side === 'D' && d.down <= 0 && !d.pair && near2(d, this.runner) < 0.95 && this.ball.state === 'held' && this.t > 0.5) { this.carrier = this.runner; this.runner.ball = 'carry'; this.qb.ball = null; this.tackle(d, this.runner); return; }
+        for (const d of this.men) if (d.side === 'D' && d !== this.me && d.down <= 0 && !d.pair && near2(d, this.runner) < 0.95 && this.ball.state === 'held' && this.t > 0.5) { this.carrier = this.runner; this.runner.ball = 'carry'; this.qb.ball = null; this.tackle(d, this.runner); return; }
         return;
       }
       if (!c) return;
       for (const d of this.men) {
-        if (d.side !== 'D' || d.down > 0 || d.pair) continue;
+        if (d.side !== 'D' || d.down > 0 || d.pair || d === this.me) continue;
         const g = near2(d, c), t = this.ttc(d, c);
         if (d.lunge) {
           const lg = d.lunge, v = hyp(lg.vx, lg.vy), hx = c.x + c.vx * 0.08 - d.x, hy = c.y + c.vy * 0.08 - d.y, hm = hyp(hx, hy) || 1, bend = 1 - Math.exp(-(3 + d.skill * 0.35) * dt);

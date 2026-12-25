@@ -8,6 +8,8 @@
     constructor() { this.bits = []; this.words = []; this.rain = []; this.flakes = []; this.calm = false; }
     clear() { this.bits.length = 0; this.words.length = 0; }
 
+    /* everything on the field, half a turn round: see spun() in view.js */
+    turn() { for (const b of this.bits) if (b.k !== 'conf') { b.x = -b.x; b.y = 100 - b.y; b.vx = -b.vx; b.vy = -b.vy; } for (const w of this.words) if (w.x !== undefined) { w.x = -w.x; w.y = 100 - w.y; } }
     add(b) { if (this.bits.length > (this.calm ? 60 : 220)) this.bits.shift(); this.bits.push(b); }
     /* world space: x, y on the turf, z up */
     dust(x, y, n = 6, col = 'rgba(232,238,220,.5)', v = 2) { if (this.calm) n = Math.ceil(n / 3); for (let i = 0; i < n; i++) { const a = R(0, TAU), s = R(0.4, 1) * v; this.add({ k: 'dust', x, y, z: 0.15, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: R(0.4, 1.6), g: 2, r: R(0.14, 0.34), t: 0, d: R(0.35, 0.7), col }); } }

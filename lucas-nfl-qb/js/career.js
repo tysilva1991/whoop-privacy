@@ -10,7 +10,8 @@
   const fresh = kid => ({
     v: 1, n: 0, at: 0, num: 7, skin: 2, lefty: false, visor: 'clear', kit: kid ? 'green' : 'navy', level: kid ? 'easy' : 'rookie', len: kid ? 'short' : 'normal', stick: 'left', aim: 'drag', sound: true, music: true, buzz: true,
     points: 0, spent: 0, skill: { arm: 0, touch: 0, wheels: 0, vision: 0, line: 0, hands: 0, defense: 0 }, season: null, games: { season: null, quick: null, drill: null }, titles: 0, streak: 0, form: kid ? 0.25 : 0, drill: 0, drillRun: 0, taught: false, usePic: true,
-    totals: { games: 0, wins: 0, att: 0, cmp: 0, yds: 0, td: 0, int: 0, rush: 0, rushTd: 0, perfects: 0 },
+    guard: true, stops: 0, /* play defense or watch it, and how many stops so far: the first few come with a coach */
+    totals: { games: 0, wins: 0, att: 0, cmp: 0, yds: 0, td: 0, int: 0, rush: 0, rushTd: 0, perfects: 0, dTkl: 0, dSack: 0, dOwnInt: 0 },
     best: { yds: 0, td: 0, long: 0, rating: 0, streak: 0, points: 0 }
   });
 
@@ -139,12 +140,12 @@
     }
     /* Easy mode: a lost game can be played over. The loss comes off the calendar, the points stay. */
     replay() { const s = this.season, r = s.results[s.results.length - 1]; if (!this.kid || !r || r.won) return false; s.results.pop(); s.stage = r.po ? 'playoff' : 'season'; this.save(); return true; }
-    addStats(t) { const a = this.d.totals; for (const k of ['att', 'cmp', 'yds', 'td', 'int', 'rush', 'rushTd', 'perfects']) a[k] += t[k]; }
+    addStats(t) { const a = this.d.totals; for (const k of ['att', 'cmp', 'yds', 'td', 'int', 'rush', 'rushTd', 'perfects', 'dTkl', 'dSack', 'dOwnInt']) a[k] += t[k] || 0; }
 
     /* ---- the locker room ---- */
     cost(id) { const n = this.d.skill[id]; return n >= QB.COST.length ? null : QB.COST[n]; }
     buy(id) { const c = this.cost(id); if (c === null || this.d.points < c) return false; this.d.points -= c; this.d.spent += c; this.d.skill[id]++; this.save(); return true; }
-    reset() { const keep = {}; for (const k of ['num', 'skin', 'lefty', 'visor', 'kit', 'level', 'len', 'stick', 'aim', 'sound', 'music', 'buzz', 'taught', 'usePic']) keep[k] = this.d[k]; const n = this.d.n; this.d = Object.assign(fresh(this.kid), keep, { n }); this.newSeason(1); this.save(true); }
+    reset() { const keep = {}; for (const k of ['num', 'skin', 'lefty', 'visor', 'kit', 'level', 'len', 'stick', 'aim', 'sound', 'music', 'buzz', 'taught', 'usePic', 'guard', 'stops']) keep[k] = this.d[k]; const n = this.d.n; this.d = Object.assign(fresh(this.kid), keep, { n }); this.newSeason(1); this.save(true); }
   }
   Career.slot = slot;
   Career.mode = v => { if (v) { store.set(MODE, v); return v; } return store.get(MODE) === 'easy' ? 'easy' : 'main'; }; /* which one this phone played last */

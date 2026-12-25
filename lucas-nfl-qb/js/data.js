@@ -44,6 +44,9 @@
   };
   const LINE = [{ num: 72, skin: SKIN[1] }, { num: 60, skin: SKIN[5] }, { num: 75, skin: SKIN[2] }];
 
+  /* The rest of Seattle's defense, by where they line up. Lucas is the one in the middle. */
+  const GUARDS = { D0: 'Ferry', D1: 'Rainier', D2: 'Granite', W: 'Boulder', C1: 'Drizzle', C2: 'Monorail', F: 'Orca' };
+
   /* Routes are drawn for someone on the right side: +x is toward the nearer sideline, y is yards past the start. */
   const ROUTES = {
     go: { pts: [[0.8, 9], [1.2, 60]] },
@@ -111,7 +114,8 @@
     legend: { name: 'Legend', react: 0.74, spd: 1.045, shed: 0.8, assist: 0.22, slow: 0.52, threat: 0.85, pick: 1.25, foe: 1.18, wob: 1, grab: 0, arrow: 1.18, posts: 3.15, blurb: 'Little help. They read your eyes.' }
   };
   /* A level's numbers, moved a share t (0 to 1) of the way toward its `up` values. */
-  const tune = (level, t = 0) => { const lv = LEVELS[level] || LEVELS.pro; if (!lv.up || !(t > 0)) return lv; const o = Object.assign({}, lv), k = Math.min(1, t); for (const n in lv.up) o[n] += (lv.up[n] - lv[n]) * k; return o; };
+  const slide = (lv, t = 0) => { if (!lv.up || !(t > 0)) return lv; const o = Object.assign({}, lv), k = Math.min(1, t); for (const n in lv.up) o[n] += (lv.up[n] - lv[n]) * k; return o; };
+  const tune = (level, t) => slide(LEVELS[level] || LEVELS.pro, t);
 
   /* Locker room upgrades: five steps each. */
   const SKILLS = [
@@ -144,6 +148,12 @@
     truck: ['RAN OVER!', 'STILL UP!', 'NOT TODAY!']
   };
 
+  /* what we shout when Seattle's defense does something */
+  const STOPS = {
+    mySack: ['YOU GOT THE SACK!', 'SACK ATTACK!', 'WHAT A SACK!'], sack: ['SACKED!', 'DOWN GOES THEIR QB!'], stuff: ['STUFFED!', 'NOWHERE TO GO!', 'STOPPED COLD!'],
+    hit: ['BIG HIT!', 'WHAT A TACKLE!', 'PERFECT TACKLE!'], swat: ['SWATTED AWAY!', 'YOU KNOCKED IT DOWN!', 'NO CATCH FOR YOU!'], bat: ['BROKEN UP!', 'KNOCKED DOWN!'], pick: ['INTERCEPTION!', 'PICKED OFF!']
+  };
+
   const BOOTH = {
     td: ['Seattle is on its feet!', 'They will replay that one all week.', 'The whole bench is dancing.', 'Somebody check on the end zone paint.'],
     bomb: ['That ball had frequent flyer miles.', 'You could hear that one land in Tacoma.', 'Hung up there like a seagull.', 'Lucas saw it the whole way.'],
@@ -158,5 +168,5 @@
     foeScore: ['They answer. Your turn.', 'No panic. Plenty of throws left.', 'Time to go get it back.']
   };
 
-  Object.assign(QB, { KITS, SEA, TEAMS, team, SKIN, MATES, LINE, ROUTES, FORMS, PLAYS, play, LEVELS, tune, SKILLS, COST, SCHEDULE, PLAYOFFS, WORDS, BOOTH });
+  Object.assign(QB, { KITS, SEA, TEAMS, team, SKIN, MATES, LINE, GUARDS, ROUTES, FORMS, PLAYS, play, LEVELS, slide, tune, SKILLS, COST, SCHEDULE, PLAYOFFS, WORDS, STOPS, BOOTH });
 }

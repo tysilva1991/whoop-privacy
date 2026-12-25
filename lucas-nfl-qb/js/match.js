@@ -75,6 +75,8 @@
     get tryText() { const s = this.s; return s.step === 'two' ? 'For 2 points' : `Try ${s.down} of 4`; }
     get goText() { const s = this.s, n = s.step === 'two' ? 2 : this.toGo(); return `${n} ${n === 1 ? 'yard' : 'yards'} to ${s.first >= 100 || s.step === 'two' ? 'score' : 'go'}`; }
     static spotText(y, foe) { const n = Math.round(y); return n === 50 ? 'Midfield' : n < 50 ? `Own ${n}` : `${foe ? foe + ' ' : ''}${100 - n}`; }
+    /* the same for a ball that is so many yards from the rivals' own goal line */
+    static foeSpot(y, foe) { const n = Math.round(y); return n === 50 ? 'Midfield' : n < 50 ? `${foe} ${n}` : `Seattle ${100 - n}`; }
     clockText() { const s = this.s; if (s.ot) return s.ot > 1 ? `OT ${s.ot}` : 'OT'; const c = Math.ceil(s.clock - 0.001); return `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; }
     quarterText() { const s = this.s; return s.ot ? 'Overtime' : ORD[s.q]; }
 
@@ -285,32 +287,47 @@
     }
     finish() { this.s.step = 'final'; }
 
-    /* ---- the other team's drive, one snap at a time. noise 0..1 comes from the crowd ---- */
-    foeSnap(noise = 0) {
-      const s = this.s, d = s.d, r = this.rng, lv = this.lv, f = this.ratings(); s.turn++;
-      const edge = f.off * 0.8 * lv.foe + 1.5 - (lv.soft || 0) - (s.skill.defense || 0) * 0.95 - noise * 1.5 - (s.place === 'H' ? 0.35 : -0.35);
-      const need = s.us - s.them, hurry = !s.ot && this.late && (need >= 0 || s.q === 2), kick = 100 - d.spot + 17, last = !s.ot && s.clock < 9 && (s.q === 2 || s.q === 4);
+    /* ---- the other team's drive, one snap at a time ---- */
+    /* how much better they are than Seattle's defense, about 1 to 9 */
+    get edge() { const s = this.s, lv = this.lv; return this.ratings().off * 0.8 * lv.foe + 1.5 - (lv.soft || 0) - (s.skill.defense || 0) * 0.95 - (s.place === 'H' ? 0.35 : -0.35); }
+    /* Kneel, field goal, punt, or an ordinary snap? Decided once for each snap. */
+    foePlan() {
+      const s = this.s, d = s.d; if (d.plan) return d.plan; const need = s.us - s.them, kick = 100 - d.spot + 17, last = !s.ot && s.clock < 9 && (s.q === 2 || s.q === 4), go = Math.max(1, d.first - d.spot);
+      const fg = kick <= 55 && ((d.down === 4 && !(need > 3 && (this.late || s.ot))) || (last && (s.q === 2 || (need >= 0 && need <= 3))) || (s.ot && s.otDone === 1 && need >= 0 && need < 3));
+      return d.plan = !s.ot && s.q === 4 && need < 0 && s.clock <= (4 - d.down) * 9 ? 'kneel' : fg ? 'fg' : d.down === 4 && !(s.ot || (this.late && s.q === 4 && need > 0) || (go <= 2 && d.spot > 52 && this.rng.chance(0.4))) ? 'punt' : 'snap';
+    }
+    get foeHurry() { const s = this.s; return !s.ot && this.late && (s.us >= s.them || s.q === 2); }
+    get foePass() { const s = this.s, d = s.d, go = Math.max(1, d.first - d.spot); return this.foeHurry ? 0.88 : s.us < s.them && s.q === 4 ? 0.35 : go > 7 ? 0.7 : go <= 2 ? 0.35 : 0.55; }
+    /* What they run when Lucas is out there to stop it: everything js/defense.js needs to know. */
+    foeCall(lesson = 0) {
+      const s = this.s, d = s.d, r = this.rng, go = Math.max(1, d.first - d.spot), left = 100 - d.spot, pass = r.chance(this.foePass), hail = !s.ot && (s.q === 2 || s.q === 4) && s.clock < 6 && left > 30;
+      const want = !pass ? { run: 1 } : left <= 6 || go <= 3 ? { short: 3, medium: 1, screen: 0.4 } : go >= 9 && d.down > 1 ? { medium: 3, short: 1.4, deep: 1.6, screen: 0.8 } : { short: 2.6, medium: 2.4, deep: 0.9, screen: 0.7 };
+      const call = lesson ? QB.play(['inside', 'sweep', 'hitches'][lesson - 1]) : hail ? QB.play('hail') : r.weighted(QB.PLAYS.filter(p => !p.special && want[p.kind]).map(p => [p, want[p.kind] * (d.ran && d.ran.includes(p.id) ? 0.3 : 1)])); d.ran = [call.id].concat(d.ran || []).slice(0, 4);
+      return { los: d.spot, first: d.first, call, flip: r.chance(0.5), def: lesson ? 'man' : QB.Play.pickDefense(r, { blitz: 0.13, zone: 0.4 }, d.down, go, left, hail), level: s.level, form: this.form, edge: this.edge, wise: d.wise || 0, lesson };
+    }
+    /* One snap. noise 0..1 comes from the crowd. r is the result of a snap that was played on the field; without one, chance decides. */
+    foeSnap(noise = 0, res = null) {
+      const plan = this.foePlan(), s = this.s, d = s.d, r = this.rng, lv = this.lv; d.plan = null; s.turn++;
+      const edge = this.edge - noise * 1.5, kick = 100 - d.spot + 17;
       const p = { down: d.down, toGo: Math.max(1, d.first - d.spot), from: d.spot, y: 0, kind: 'run', text: '', end: null, big: false };
       const end = (how, text, tone) => { p.end = how; if (text) p.text = text; p.tone = tone; };
       const nick = this.foe.nick.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
       /* run out the clock when it is won */
-      if (!s.ot && s.q === 4 && need < 0 && s.clock <= (4 - d.down) * 9) { p.kind = 'kneel'; p.text = 'They kneel on it.'; const e = this.elapse(12); d.plays.push(p); d.down++; if (e) { this.logDrive('them', 'End'); this.period(); p.end = 'time'; } p.step = s.step; return p; }
-
-      const wantsKick = kick <= 55 && ((d.down === 4 && !(need > 3 && (this.late || s.ot))) || (last && (s.q === 2 || (need >= 0 && need <= 3))) || (s.ot && s.otDone === 1 && need >= 0 && need < 3));
-      if (wantsKick) {
+      if (plan === 'kneel') { p.kind = 'kneel'; p.text = 'They kneel on it.'; const e = this.elapse(12); d.plays.push(p); d.down++; if (e) { this.logDrive('them', 'End'); this.period(); p.end = 'time'; } p.step = s.step; return p; }
+      if (plan === 'fg') {
         p.kind = 'fg'; const good = r.chance(clamp(1.05 - (kick - 20) * 0.0125 - noise * 0.08, 0.3, 0.98)), e = this.elapse(4);
         if (good) { this.score('them', 3); end('FG', `${kick}-yard field goal is good.`, 'bad'); } else end('Missed FG', `${kick}-yard field goal, no good!`, 'good');
         d.plays.push(p); this.logDrive('them', p.end); this.foeDone(p, good ? this.start : clamp(100 - d.spot + 7, 20, 60), e); return p;
       }
-      if (d.down === 4 && !(s.ot || (this.late && s.q === 4 && need > 0) || (p.toGo <= 2 && d.spot > 52 && r.chance(0.4)))) {
+      if (plan === 'punt') {
         p.kind = 'punt'; const net = Math.round(clamp(41 + r.gauss() * 5, 28, 52)); let at = 100 - (d.spot + net); if (at <= 0) at = 20; end('Punt', `${nick} punt it away.`, 'good');
         const e = this.elapse(5); d.plays.push(p); this.logDrive('them', 'Punt'); this.foeDone(p, clamp(at + r.int(0, 8), 5, 60), e); return p;
       }
 
       /* an ordinary snap */
-      const pass = r.chance(hurry ? 0.88 : need < 0 && s.q === 4 ? 0.35 : p.toGo > 7 ? 0.7 : p.toGo <= 2 ? 0.35 : 0.55); let stop = false, time = lv.kid ? 3.5 : 5;
-      if (pass) {
+      let stop = false, time = lv.kid ? 3.5 : 5;
+      if (res) { stop = this.foePlayed(p, res, end); time = clamp(res.time, 2, 9); } else if (r.chance(this.foePass)) {
         p.kind = 'pass';
         const sack = clamp(0.075 - edge * 0.006 + noise * 0.06, 0.02, 0.3), int = clamp(0.036 - edge * 0.003 + noise * 0.035, 0.01, 0.2), comp = clamp(0.6 + edge * 0.018 - noise * 0.1, 0.3, 0.82);
         if (r.chance(sack)) { p.kind = 'sack'; p.y = -r.int(4, 9); p.text = 'Sacked!'; p.tone = 'good'; } else if (r.chance(int)) { p.kind = 'int'; end('Interception', 'Picked off by Seattle!', 'good'); } else if (r.chance(comp)) {
@@ -323,19 +340,38 @@
       }
       if (p.y >= 18) p.big = true;
       d.spot += p.y; let e = this.elapse(time);
+      if (p.six) { /* taken all the way back: six for Seattle, and the try comes next */
+        this.score('us', 6); d.plays.push(p); this.logDrive('them', p.end); s.poss = 'us'; s.d = null; s.expired = e; p.at = 100;
+        if ((s.ot && (s.otDone === 1 || s.us > s.them)) || (e && s.q === 4 && (s.us > s.them || s.us + 2 < s.them))) this.finish(); else s.step = 'try';
+        this.offer(); p.step = s.step; return p;
+      }
       if (d.spot >= 100) {
         p.y -= d.spot - 100; d.spot = 100; this.score('them', 6); end('TD', `${p.text}, and in for a touchdown.`, 'bad');
         const after = s.them - s.us, two = s.ot > 2 || (s.q === 4 && [-2, 1, 5].includes(after)), good = r.chance(two ? 0.46 : 0.95); if (good) this.score('them', two ? 2 : 1); p.extra = two ? (good ? 'Two-point try is good.' : 'Two-point try fails.') : good ? '' : 'They missed the extra point!';
         d.plays.push(p); this.logDrive('them', 'TD'); this.foeDone(p, 25, e, true); return p;
       }
       if (d.spot <= 0) { d.spot = 0; this.score('us', 2); end('Safety', 'Caught in the end zone. Safety!', 'good'); d.plays.push(p); this.logDrive('them', 'Safety'); this.foeDone(p, 38, e); return p; }
-      if (p.end) { d.plays.push(p); this.logDrive('them', p.end); this.foeDone(p, clamp(100 - d.spot + (p.kind === 'int' ? -r.int(4, 14) + r.int(0, 12) : 0), 3, 97), e); return p; }
+      if (p.end) { d.plays.push(p); this.logDrive('them', p.end); this.foeDone(p, p.back !== undefined ? p.back : clamp(100 - d.spot + (p.kind === 'int' ? -r.int(4, 14) + r.int(0, 12) : 0), 3, 97), e); return p; }
       if (d.spot >= d.first) { d.down = 1; d.first = Math.min(100, d.spot + 10); p.gained = true; } else d.down++;
       if (!e && !stop) e = this.elapse(this.runoff('them'));
       d.plays.push(p);
       if (d.down > 4) { p.end = 'Downs'; p.tone = 'good'; p.text += ' Stopped on fourth down!'; this.logDrive('them', 'Downs'); this.foeDone(p, clamp(100 - d.spot, 1, 99), e); return p; }
       if (e) { p.time = true; if (s.q === 2 || s.q === 4) { this.logDrive('them', 'End'); p.end = 'time'; } this.period(); }
       p.step = s.step; return p;
+    }
+    /* Turn a snap that was played on the field into the same kind of note. Returns whether the clock stops. */
+    foePlayed(p, res, end) {
+      const s = this.s, d = s.d, t = s.stats, count = (k, n = 1) => { t[k] = (t[k] || 0) + n; }; let at = Math.round(res.spot);
+      if (!this.lv.kid && res.type !== 'run') d.wise = clamp((d.wise || 0) + (res.rushed ? 1 : -1), 0, 3); /* they learn when Lucas comes every time */
+      count('dPlays'); if (res.mine) count(res.kind === 'inc' ? 'dSwat' : res.kind === 'int' ? 'dOwnInt' : 'dTkl'); if (res.mine && res.type === 'sack') count('dSack'); /* a sack is a tackle too */
+      if (res.kind === 'inc') { p.kind = 'inc'; p.tone = 'good'; p.text = res.why === 'bat' ? 'Knocked down by Seattle.' : res.why === 'away' ? 'Thrown away.' : 'Incomplete.'; return true; }
+      if (res.kind === 'int') {
+        p.kind = 'int'; end('Interception', 'Picked off by Seattle!', 'good'); p.back = res.touchback ? 20 : clamp(Math.round(100 - res.spot), 1, 99); if (res.six) { p.six = true; p.text = 'Picked off and taken all the way back!'; } return true;
+      }
+      if (res.first) at = Math.max(at, d.first); else if (!res.td) at = Math.min(at, d.first - 1); if (res.td) at = 100; if (res.safety) at = 0; else at = Math.max(at, 1); p.y = at - d.spot;
+      if (res.type === 'sack') { p.kind = 'sack'; p.tone = 'good'; p.text = 'Sacked!'; } else p.kind = res.type === 'pass' ? 'pass' : 'run';
+      if (res.fumble) { p.was = p.kind; p.kind = 'fumble'; end('Fumble', 'Fumble! Seattle falls on it.', 'good'); p.back = clamp(100 - at, 1, 99); } else if (p.kind !== 'sack') p.text = p.kind === 'pass' ? (p.y >= 25 ? 'Deep strike' : p.y >= 12 ? 'Over the middle' : p.y <= 0 ? 'Caught and stopped' : 'Caught') : p.y >= 12 ? 'Breaks loose' : p.y <= 0 ? 'Stuffed' : 'Up the middle';
+      return !!res.stop;
     }
     /* Easy mode: the same play without the jargon */
     static plainPlay(p) {

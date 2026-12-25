@@ -34,8 +34,8 @@
 
     /* what the rules say comes next */
     flow() {
-      this.clear(); const s = this.m.s; this.app.keep(); hud.set(this.m);
-      const f = { play: 'huddle', two: 'huddle', try: 'tryChoice', foe: 'drive', onside: 'onside', break: 'rest', final: 'finish' }[s.step]; this[f]();
+      this.clear(); const s = this.m.s; this.app.keep(); hud.guard = this.d.guard; hud.set(this.m);
+      const f = { play: 'huddle', two: 'huddle', try: 'tryChoice', foe: 'defend', onside: 'onside', break: 'rest', final: 'finish' }[s.step]; this[f]();
     }
 
     /* ---- the huddle ---- */
@@ -103,7 +103,7 @@
       if (a.plan.lock !== a.was) { a.was = a.plan.lock; if (a.was) { S.play('tick'); QB.buzz(6, this.d.buzz); } }
     }
     tapField(x, y, low) {
-      const P = this.P; if (!P || P.over || this.mode !== 'live') return; const kid = P.lv.kid;
+      const P = this.P; if (!P || P.over || this.mode !== 'live') return; const kid = P.lv.kid; if (P.turned) { P.tap(); return; }
       if (P.phase === 'live' && !P.call.run && (kid || !low)) { let best = null, bd = (!kid ? 40 : low ? 46 : 100) * this.v.u; for (const k in P.elig) { const p = P.elig[k]; if (p.job === 'stay' || p.sx === undefined) continue; const g = Math.min(Math.hypot(p.sx - x, p.sy - y), Math.hypot(p.gx - x, p.gy - y)) - (p === P.best ? 14 : 0); if (g < bd) { bd = g; best = p; } } if (best) { this.quick(best); return; } }
       if (kid && P.phase === 'live' && !P.threat) return; /* Easy mode: a tap at nothing costs nothing */
       P.tap();
@@ -115,7 +115,7 @@
     }
     quick(p) { const hot = this.rocket && !this.camp; if (p && this.P.throwAt(p, { rocket: hot }) && hot) this.spend(); }
     keyGo() { if (this.tapAny) return this.tapAny(this.v.w / 2, this.v.h / 2); if (this.mode === 'line') { this.hike(); return true; } if (this.mode === 'live' && this.P) { this.P.tap(); return true; } return false; }
-    keyPass(k) { const P = this.P; if (P && this.mode === 'live' && P.phase === 'live' && !P.call.run && P.elig[k] && P.elig[k].job !== 'stay') this.quick(P.elig[k]); }
+    keyPass(k) { const P = this.P; if (P && !P.turned && this.mode === 'live' && P.phase === 'live' && !P.call.run && P.elig[k] && P.elig[k].job !== 'stay') this.quick(P.elig[k]); }
 
     /* ---- every frame ---- */
     update(real) {
@@ -124,26 +124,26 @@
       if (P && (this.mode === 'live' || this.mode === 'after' || this.mode === 'line')) {
         let to = 1; const vis = P.sk.vision, lv = P.lv;
         if (this.mode === 'live' && !P.over) {
-          this.touch.feed(P); this.aimMove(P);
-          if (this.aim) to = Math.max(0.12, lv.slow * (1 - vis * 0.07)); else if (P.threat && P.phase === 'run' && P.pips > 0 && P.carrier.dodge <= 0 && P.threat.t < (lv.kid ? 0.6 : 0.5)) to = Math.max(lv.kid ? 0.2 : 0.3, lv.threat * (1 - vis * 0.05)); else if (lv.kid && P.phase === 'live' && !P.call.run && P.ball.state === 'held') to = P.threat && P.threat.t < 0.6 ? 0.34 : lv.pace; else if (P.phase === 'air' && P.ball.T - P.ball.t < 0.34 && P.target && P.men.some(d => d.side === 'D' && d.down <= 0 && hyp(d.x - P.ball.x1, d.y - P.ball.y1) < 2.4)) to = 0.6;
+          this.touch.feed(P); if (P.turned) to = this.guardPace(P, real); else { this.aimMove(P);
+          if (this.aim) to = Math.max(0.12, lv.slow * (1 - vis * 0.07)); else if (P.threat && P.phase === 'run' && P.pips > 0 && P.carrier.dodge <= 0 && P.threat.t < (lv.kid ? 0.6 : 0.5)) to = Math.max(lv.kid ? 0.2 : 0.3, lv.threat * (1 - vis * 0.05)); else if (lv.kid && P.phase === 'live' && !P.call.run && P.ball.state === 'held') to = P.threat && P.threat.t < 0.6 ? 0.34 : lv.pace; else if (P.phase === 'air' && P.ball.T - P.ball.t < 0.34 && P.target && P.men.some(d => d.side === 'D' && d.down <= 0 && hyp(d.x - P.ball.x1, d.y - P.ball.y1) < 2.4)) to = 0.6; }
         }
-        if (this.bend > 0) { this.bend -= real; to = Math.min(to, this.bendTo); } v.teach = !!this.camp || this.fresh; if (this.camp) to = this.campPace(P, to, real);
+        if (this.bend > 0) { this.bend -= real; to = Math.min(to, this.bendTo); } if (!P.turned) v.teach = !!this.camp || this.fresh; if (this.camp) to = this.campPace(P, to, real);
         this.ts = to < this.ts ? damp(this.ts, to, 26, real) : damp(this.ts, to, 11, real); if (this.hold > 0) { this.hold -= real; dt = 0; } else dt = real * this.ts;
         let left = dt; while (left > 0.0001) { const h = Math.min(left, 1 / 50); P.step(h); left -= h; if (P.events.length) this.hear(P); if (this.P !== P) break; }
-        if (this.P === P) { if (P.phase === 'live' && !P.call.run) { this.look -= dt; if (this.look <= 0) { this.look = 0.09; for (const k in P.elig) if (P.elig[k].job !== 'stay') P.open(P.elig[k]); if (P.lv.kid) P.suggest(); } } if (P.lv.kid && this.mode === 'live' && !this.camp && !P.over) this.nudge(P); this.film(P, real); if (this.mode === 'live' && this.m) hud.clock(this.m, P.t); if (this.mode !== 'line') v.routes = Math.max(0, v.routes - real * 4); }
+        if (this.P === P) { if (P.phase === 'live' && !P.call.run && !P.turned) { this.look -= dt; if (this.look <= 0) { this.look = 0.09; for (const k in P.elig) if (P.elig[k].job !== 'stay') P.open(P.elig[k]); if (P.lv.kid) P.suggest(); } } if (P.lv.kid && this.mode === 'live' && !this.camp && !P.over && !P.turned) this.nudge(P); this.film(P, real); if (this.mode === 'live' && this.m) hud.clock(this.m, P.t); if (this.mode !== 'line') v.routes = Math.max(0, v.routes - real * 4); }
       } else if (this.tick) this.tick(real);
       v.fx.step(dt, real); v.draw(dt, real); if (this.mode === 'live' && P && !P.over) this.stickArt(P);
     }
 
     /* where to point the camera while a play is alive */
     film(P, real) {
-      const v = this.v, b = P.ball, q = P.qb; if (this.mode === 'line') return; let o;
+      const v = this.v, b = P.ball, q = P.qb; if (this.mode === 'line') return; if (P.turned) { this.guardFilm(P); return; } let o;
       if (P.phase === 'live') { const c = P.call.run && P.carrier ? P.carrier : q; o = { tx: clamp(c.x * 0.62, -9, 9), ty: c.y, scale: this.aim ? 13.6 : 14.4, pitch: 0.94, at: 0.76, f: 820 }; v.look(o, 4); } else if (P.phase === 'air') { const u = clamp(b.t / b.T, 0, 1), e = u * u * (3 - 2 * u); o = { tx: lerp(q.x * 0.62, clamp(b.x1 * 0.74, -12, 12), e), ty: lerp(q.y, b.y1 - 2, e), scale: lerp(14.2, 17.5, e), pitch: 0.92, at: lerp(0.76, 0.64, e), f: 780 }; v.look(o, 6); } else if (P.phase === 'run' || P.phase === 'ret') { const c = P.carrier, back = P.phase === 'ret'; o = { tx: clamp(c.x * 0.78 + c.vx * 0.12, -14, 14), ty: c.y + (back ? -3 : 2), scale: P.over ? 21 : 17, pitch: P.over ? 0.72 : 0.88, at: back ? 0.5 : 0.7, f: 740 }; v.look(o, P.over ? 2.6 : 4.6); }
     }
 
     /* thumbstick and drag marks, over everything */
     stickArt(P) {
-      const { ctx, w, h, u } = this.v, t = this.touch, s = t.stick; const pass = P.phase === 'live' && !P.call.run, R = 54;
+      const { ctx, w, h, u } = this.v, t = this.touch, s = t.stick; const pass = P.turned ? this.v.teach : P.phase === 'live' && !P.call.run, R = 54;
       const ring = (x, y, r, a, dot, dx = 0, dy = 0) => { ctx.globalAlpha = a; ctx.fillStyle = 'rgba(7,19,37,.4)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = dot; ctx.beginPath(); ctx.arc(x + dx, y + dy, r * 0.44, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.stroke(); ctx.globalAlpha = 1; };
       if (s && (s.used || !s.run)) { let dx = s.x - s.x0, dy = s.y - s.y0; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } ring(s.x0, s.y0, R, s.run || P.phase !== 'live' ? 0.45 : 0.75, GO, dx, dy); } else if (pass && !s) ring(t.side === 'left' ? 72 : w - 72, h - 92 * Math.min(1.1, u), R * 0.82, 0.4, '#ffffff');
       const a = this.aim; if (a && a.ox !== undefined) { ctx.lineCap = 'round'; ctx.globalAlpha = 0.85; ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(a.ox, a.oy, 20, 0, 7); ctx.stroke(); ctx.strokeStyle = a.cancel ? HOT : '#fff'; ctx.lineWidth = 2.6; ctx.stroke(); if (a.cancel) { ctx.beginPath(); ctx.moveTo(a.ox - 7, a.oy - 7); ctx.lineTo(a.ox + 7, a.oy + 7); ctx.moveTo(a.ox + 7, a.oy - 7); ctx.lineTo(a.ox - 7, a.oy + 7); ctx.stroke(); } ctx.globalAlpha = 1; }
@@ -151,6 +151,7 @@
 
     /* ---- what just happened ---- */
     hear(P) {
+      if (P.turned) { this.hearGuard(P); return; }
       const v = this.v, fx = v.fx, W = QB.WORDS, T = v.stadium.T, grass = T.snow ? '#f4fafc' : QB.shade(T.turf[1], -0.2), buzz = p => QB.buzz(p, this.d.buzz); const ev = P.events.splice(0);
       const shout = (list, p, o = {}) => fx.say(pick(list), Object.assign({ x: p.x, y: p.y, z: 4.4, size: 24 * v.u }, o));
       for (const e of ev) {
@@ -195,12 +196,12 @@
 
     /* ---- six points ---- */
     celebrate(P, out) {
-      const v = this.v, c = P.carrier, mine = c === P.qb; this.mode = 'party'; this.P = null; v.play = null; hud.set(this.m); v.fieldMarks = { plain: true }; const y = 105.4, act = pick(['sky', 'dance', 'flex', 'cheer']);
+      const v = this.v, c = P.carrier, mine = c === (P.lucas || P.qb); this.mode = 'party'; this.P = null; v.play = null; hud.set(this.m); v.fieldMarks = { plain: true }; const y = 105.4, act = pick(['sky', 'dance', 'flex', 'cheer']);
       const star = mine ? this.lucas({ x: 0, y, act, ball: 'carry' }) : v.figure({ look: c.look, num: c.num, skin: c.skin, bulk: c.bulk, badge: c.badge, seed: c.seed, x: 0.95, y, act, ball: 'carry' }); const men = [star];
       if (!mine) men.push(this.lucas({ x: -1.35, y: y - 0.5, h: Math.PI + 0.3, act: 'cheer' })); let i = 0; for (const k of ['X', 'Z', 'Y', 'B']) { if (QB.MATES[k].num === c.num) continue; const x = [-3.6, 3.7, -5.4, 5.6][i++]; men.push(this.mate(k, { x, y: y + 1.6 + (i % 2) * 0.8, h: Math.PI - x * 0.06, act: pick(['cheer', 'dance', 'flex']) })); }
       v.men = men; v.cut({ tx: 0, ty: y - 0.4, scale: 35, pitch: 0.11, at: 0.79, f: 520 }); v.look({ scale: 43, tx: 0 }, 0.7);
       v.fx.confetti(v.w, v.h, 110, [this.us.look.trim, '#ffffff', this.us.look.jersey, '#ffd84d']); v.fx.say(pick(mine ? QB.WORDS.own : QB.WORDS.td), { sx: v.mx, sy: v.h * 0.27, size: 52 * Math.min(1.3, v.u), fill: GO, still: true, d: 3, lane: 2 });
-      const slot = Object.keys(P.elig).find(k => P.elig[k] === c), who = mine ? 'Lucas' : slot ? QB.MATES[slot].name : 'Seattle', far = out.yards > 0 ? `${out.yards} ${out.yards === 1 ? 'yard' : 'yards'}` : ''; say('note', far ? `${far}, ${P.thrown && !mine ? `Lucas to ${who}` : who}` : `${who} is in`, pick(QB.BOOTH.td)); $('note').classList.add('low');
+      const slot = Object.keys(P.elig).find(k => P.elig[k] === c), who = mine ? 'Lucas' : P.turned ? c.name : slot ? QB.MATES[slot].name : 'Seattle', far = out.yards > 0 ? `${out.yards} ${out.yards === 1 ? 'yard' : 'yards'}` : ''; say('note', far ? `${far}, ${P.turned ? `${who} takes it all the way back` : P.thrown && !mine ? `Lucas to ${who}` : who}` : `${who} is in`, pick(QB.BOOTH.td)); $('note').classList.add('low');
       const go = () => { this.flow(); return true; }; this.after(0.6, () => { this.tapAny = go; }); this.after(3.2, go);
     }
 
@@ -249,12 +250,14 @@
     }
 
     /* ---- the other team has it: Lucas works the crowd ---- */
-    drive() {
-      const m = this.m, s = m.s, v = this.v, nick = m.foe.nick.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); this.mode = 'drive'; this.P = null; v.play = null; S.music(null); S.crowd(0.4); v.fieldMarks = { plain: true }; this.noise = 0; this.loud = false;
-      const y = 38; v.men = [this.lucas({ x: 0, y, h: Math.PI - 0.12, act: 'idle' }), this.mate('B', { x: -2.7, y: y + 1.3, h: Math.PI + 0.2, act: 'idle' }), this.mate('X', { x: 2.7, y: y + 1.5, h: Math.PI - 0.25, act: 'idle' }), this.mate('Y', { x: -5.2, y: y + 3, h: Math.PI, act: 'idle' }), this.mate('Z', { x: 5.2, y: y + 3.1, h: Math.PI, act: 'idle' })];
+    sideline() {
+      const v = this.v, y = 38; this.P = null; v.play = null; S.music(null); S.crowd(0.4); v.fieldMarks = { plain: true }; v.men = [this.lucas({ x: 0, y, h: Math.PI - 0.12, act: 'idle' }), this.mate('B', { x: -2.7, y: y + 1.3, h: Math.PI + 0.2, act: 'idle' }), this.mate('X', { x: 2.7, y: y + 1.5, h: Math.PI - 0.25, act: 'idle' }), this.mate('Y', { x: -5.2, y: y + 3, h: Math.PI, act: 'idle' }), this.mate('Z', { x: 5.2, y: y + 3.1, h: Math.PI, act: 'idle' })];
       v.cut({ tx: 0, ty: y, scale: 40, pitch: 0.1, at: 0.6, f: 520 }); v.look({ scale: 43 }, 0.6);
+    }
+    drive(quick) {
+      const m = this.m, s = m.s, nick = m.foe.nick.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); this.sideline(); this.mode = 'drive'; this.noise = 0; this.loud = false; if (s.d) this.from = s.d.from;
       const strip = this.strip(), list = el('ul.plays', { 'aria-live': 'polite' }), fill = el('i'), bar = el('div.meter', { role: 'meter', 'aria-label': 'Noise', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, fill), shout = button('btn.go', this.home ? 'Make some noise' : 'Fire up the bench', () => this.yell(), { disabled: true }), skip = button('btn.flat', 'Skip ahead', () => { S.play('tap'); this.rush(); });
-      const down = el('span'); this.ui = { strip, list, fill, bar, shout, down, skip }; sheet(true, el('div.cap', null, el('h2', null, `${nick} have the ball`), down), strip.node, list, bar, el('div.row.lead', null, shout, skip)); this.stripSet(); this.after(0.9, () => this.foeNext());
+      const down = el('span'); this.ui = { strip, list, fill, bar, shout, down, skip }; sheet(true, el('div.cap', null, el('h2', null, `${nick} have the ball`), down), strip.node, list, bar, el('div.row.lead', null, shout, skip)); this.stripSet(); if (quick) this.rush(); else this.after(0.9, () => this.foeNext());
     }
     /* the field from above, their goal line on the left */
     strip() {
